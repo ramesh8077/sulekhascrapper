@@ -2,21 +2,19 @@ import { NextResponse } from 'next/server';
 import { pool } from '@/lib/mysqlPool';
 import { discoveryQueue } from '@/lib/bullmqQueues';
 
-/**
- * [API-4] POST /api/jobs/create
- * Creates a new scraping job.
- */
 export async function POST(req: Request) {
   try {
-    const { keyword, location_filter, total_urls_estimate } = await req.json();
+    const { keyword, location_filter, leads_limit } = await req.json();
 
     if (!keyword || !location_filter) {
       return NextResponse.json({ error: 'Category and City are required' }, { status: 400 });
     }
 
+    const leadsTarget = leads_limit || 100;
+
     const [result]: any = await pool.query(
-      'INSERT INTO scraping_jobs (keyword, location_filter, total_urls_estimate, status) VALUES (?, ?, ?, ?)',
-      [keyword, location_filter, total_urls_estimate || 1000, 'pending']
+      'INSERT INTO scraping_jobs (keyword, location_filter, total_urls_estimate, leads_limit, status) VALUES (?, ?, ?, ?, ?)',
+      [keyword, location_filter, 0, leadsTarget, 'pending']
     );
 
     const jobId = result.insertId;
@@ -26,18 +24,18 @@ export async function POST(req: Request) {
       jobId, 
       keyword, 
       location_filter, 
-      limit: total_urls_estimate 
+      leads_limit: leadsTarget 
     }, {
       removeOnComplete: true,
       removeOnFail: false
     });
 
-    console.log(`[JOB-CREATE] Created job ${jobId} for ${keyword} in ${location_filter} (Size: ${total_urls_estimate})`);
+    console.log(`[JOB-CREATE] Created job ${jobId} for ${keyword} in ${location_filter} (Leads Limit: ${leadsTarget})`);
 
     return NextResponse.json({
       job_id: jobId,
       status: 'pending',
-      message: 'Job record created successfully. System is preparing for extraction.'
+      message: 'Job created. Discovering listings...'
     });
   } catch (error) {
     console.error('Create Job API Error:', error);

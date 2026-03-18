@@ -47,7 +47,7 @@ export const CONFIG = {
 
   // Scraper Settings
   SCRAPER: {
-    concurrency: 1,
+    concurrency: 10,
     batchSize: 10, // [C5] Bulk insert size
     urlBatchSize: 1000, // [C2] Stream batch size
     flushIntervalMs: 5000, // Flush MySQL batch every 5s

@@ -9,7 +9,7 @@ import { SulekhaLead } from '../types';
 /**
  * Validates and cleans raw parsed data into a SulekhaLead object.
  */
-export function validateAndClean(raw: ParsedLead, jobId: number): SulekhaLead | null {
+export function validateAndClean(raw: ParsedLead, jobId: number, defaultCategory: string = 'General'): SulekhaLead | null {
   if (!raw.business) return null;
 
   // Clean mobile: take last 10 digits if it matches Indian mobile pattern
@@ -28,12 +28,23 @@ export function validateAndClean(raw: ParsedLead, jobId: number): SulekhaLead | 
   const uniqueIdInput = cleanMobile || (raw.business + cleanPin);
   const uniqueKey = crypto.createHash('sha256').update(uniqueIdInput).digest('hex');
 
+  // Logic for final category: 
+  // 1. If parsed category exists and isn't the business name, use it.
+  // 2. Otherwise use the defaultCategory (search keyword).
+  let finalCategory = raw.category?.trim();
+  const lowerBiz = raw.business?.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const lowerCat = finalCategory?.toLowerCase().replace(/[^a-z0-9]/g, '');
+  
+  if (!finalCategory || lowerCat === lowerBiz || (lowerCat && lowerBiz?.includes(lowerCat) && lowerCat.length > 5)) {
+    finalCategory = defaultCategory;
+  }
+
   return {
     business: raw.business.slice(0, 500),
     mobile: cleanMobile || null,
     pin_code: cleanPin || null,
     address: raw.address ? raw.address.slice(0, 1000) : null,
-    category: raw.category ? raw.category.slice(0, 300) : 'General',
+    category: finalCategory ? finalCategory.slice(0, 300) : 'General',
     source_url: raw.source_url || '',
     job_id: jobId,
     unique_key: uniqueKey,

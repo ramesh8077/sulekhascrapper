@@ -13,7 +13,7 @@ const limit = pLimit(CONFIG.SCRAPER.concurrency);
 export async function fetchWithPlaywright(url: string, proxy?: string): Promise<string | null> {
   return limit(async () => {
     // Add random delay between requests (2-5 seconds)
-    await new Promise(r => setTimeout(r, Math.random() * 3000 + 2000));
+    await new Promise(r => setTimeout(r, Math.random() * 500 + 300));
 
     // Strategy 1: Axios (fast, works for most pages)
     try {
