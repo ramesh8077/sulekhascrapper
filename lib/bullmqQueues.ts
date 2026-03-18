@@ -1,7 +1,7 @@
 import { Queue, Worker, Job } from 'bullmq';
 import { redis } from './redisClient';
 import { CONFIG } from '../config';
-
+import { pool } from './mysqlPool';
 /**
  * BullMQ Queue instances.
  */
@@ -14,15 +14,23 @@ export const retryQueue = new Queue(CONFIG.QUEUES.retry, { connection: redis });
  * Adds all URLs from the Redis queue to BullMQ for processing.
  * This starts the actual scraping process.
  */
-export async function startScraping(jobId?: number) {
+export async function startScraping(jobId?: number, category?: string) {
   const queueLength = await redis.llen('sulekha:url_queue');
+  
+  // Skip if nothing to process
+  if (queueLength === 0) return;
+   let jobCategory = category;
+  if (!jobCategory && jobId) {
+    const [rows]: any = await pool.query('SELECT keyword FROM scraping_jobs WHERE id = ?', [jobId]);
+    if (rows.length > 0) jobCategory = rows[0].keyword;
+  }
+  
   console.log(`Adding ${queueLength} URLs to ${CONFIG.QUEUES.scrape} for jobId=${jobId}...`);
 
-  // We add URLs one by one to BullMQ to leverage its job management
   for (let i = 0; i < queueLength; i++) {
     const url = await redis.lpop('sulekha:url_queue');
     if (url) {
-      await scrapeQueue.add('scrapeJob', { url, jobId }, {
+      await scrapeQueue.add('scrapeJob', { url, jobId, category: jobCategory }, {
         attempts: 3,
         backoff: { type: 'exponential', delay: 30000 },
         removeOnComplete: true,
@@ -30,5 +38,5 @@ export async function startScraping(jobId?: number) {
       });
     }
   }
-  console.log('✅ All URLs queued in BullMQ.');
+  console.log(`✅ ${queueLength} URLs queued in BullMQ.`);
 }

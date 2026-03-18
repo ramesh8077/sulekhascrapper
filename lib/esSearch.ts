@@ -129,10 +129,17 @@ export async function getAnalytics() {
   } catch (error) {
     console.warn('⚠️ ES Analytics failed, falling back to MySQL:', (error as Error).message);
     
-    const [byCategory]: any = await pool.query('SELECT category as name, COUNT(*) as value FROM sulekha_leads GROUP BY category ORDER BY value DESC LIMIT 20');
-    const [byPinCode]: any = await pool.query('SELECT pin_code as name, COUNT(*) as value FROM sulekha_leads GROUP BY pin_code ORDER BY value DESC LIMIT 20');
-    const [overTime]: any = await pool.query('SELECT DATE(scraped_at) as date, COUNT(*) as count FROM sulekha_leads GROUP BY DATE(scraped_at) ORDER BY date ASC');
-    const [total]: any = await pool.query('SELECT COUNT(*) as total FROM sulekha_leads');
+    const [
+      [byCategory],
+      [byPinCode],
+      [overTime],
+      [total]
+    ]: any = await Promise.all([
+      pool.query('SELECT category as name, COUNT(*) as value FROM sulekha_leads GROUP BY category ORDER BY value DESC LIMIT 20'),
+      pool.query('SELECT pin_code as name, COUNT(*) as value FROM sulekha_leads GROUP BY pin_code ORDER BY value DESC LIMIT 20'),
+      pool.query('SELECT DATE(scraped_at) as date, COUNT(*) as count FROM sulekha_leads GROUP BY DATE(scraped_at) ORDER BY date ASC'),
+      pool.query('SELECT COUNT(*) as total FROM sulekha_leads')
+    ]);
 
     return {
       by_category: byCategory,

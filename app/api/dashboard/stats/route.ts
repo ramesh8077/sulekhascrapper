@@ -13,7 +13,7 @@ export async function GET() {
     const today = new Date().toISOString().slice(0, 10);
 
     // SQL queries for small tables (jobs)
-    const [jobsTodayResult]: any = await pool.query('SELECT COUNT(*) as total FROM scraping_jobs WHERE DATE(created_at) = ?', [today]);
+    const [jobsTodayResult]: any = await pool.query('SELECT COUNT(*) as total FROM scraping_jobs WHERE created_at >= ?', [today + ' 00:00:00']);
     const [activeJobsResult]: any = await pool.query('SELECT COUNT(*) as total FROM scraping_jobs WHERE status = "running"');
 
     // Fast ES queries for large tables (leads)

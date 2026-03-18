@@ -29,6 +29,7 @@ model SulekhaLead {
   @@index([pin_code], name: "idx_pin")
   @@index([category], name: "idx_category")
   @@index([job_id], name: "idx_job")
+  @@index([scraped_at], name: "idx_scraped_at")
   @@map("sulekha_leads")
 }
 
@@ -40,8 +41,10 @@ model ScrapingJob {
   status              JobStatus @default(pending)
   processed_urls      Int       @default(0) @map("processed_urls")
   leads_collected     Int       @default(0) @map("leads_collected")
+  leads_limit         Int       @default(100) @map("leads_limit")
   created_at          DateTime  @default(now()) @map("created_at") @db.DateTime(0)
 
+  @@index([created_at], name: "idx_created_at")
   @@map("scraping_jobs")
 }
 
