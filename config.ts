@@ -1,5 +1,12 @@
 import dotenv from 'dotenv';
-dotenv.config();
+import path from 'path';
+
+// Explicitly load .env from current directory
+dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+
+console.log(`[INIT] Loaded environment from: ${path.resolve(process.cwd(), '.env')}`);
+console.log(`[INIT] Database Host: ${process.env.DB_HOST || 'localhost (default)'}`);
+console.log(`[INIT] Database Port: ${process.env.DB_PORT || '3306 (default)'}`);
 
 /**
  * Centralized configuration for the Sulekha Scraper & Dashboard.
@@ -32,6 +39,7 @@ export const CONFIG = {
 
   // BullMQ Configuration
   QUEUES: {
+    discovery: 'discoveryQueue',
     scrape: 'scrapeQueue',
     sync: 'syncQueue',
     retry: 'retryQueue',
@@ -39,10 +47,10 @@ export const CONFIG = {
 
   // Scraper Settings
   SCRAPER: {
-    concurrency: 5,
-    batchSize: 500, // [C5] Bulk insert size
+    concurrency: 1,
+    batchSize: 10, // [C5] Bulk insert size
     urlBatchSize: 1000, // [C2] Stream batch size
-    flushIntervalMs: 30000, // Flush MySQL batch every 30s
+    flushIntervalMs: 5000, // Flush MySQL batch every 5s
     userRotations: 100, // Rotate session every 100 reqs
     torControlPort: 9051,
     torProxyPort: 9050,
@@ -58,6 +66,11 @@ export const CONFIG = {
     jwtSecret: process.env.JWT_SECRET || 'sup3r-s3cr3t-k3y-f0r-sul3kha',
     expiresIn: '24h',
     saltRounds: 10,
+  },
+
+  // Sulekha Specifics
+  SULEKHA: {
+    baseUrl: 'https://www.sulekha.com',
   },
 
   // Paths

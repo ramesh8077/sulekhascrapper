@@ -29,7 +29,8 @@ export async function createTableIfNotExists(): Promise<void> {
         INDEX        idx_mobile   (mobile),
         INDEX        idx_pin      (pin_code),
         INDEX        idx_category (category),
-        INDEX        idx_job      (job_id)
+        INDEX        idx_job      (job_id),
+        INDEX        idx_scraped  (scraped_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
   `;
   await pool.query(sql);

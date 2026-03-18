@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/mysqlPool';
-import { scrapeQueue } from '@/lib/bullmqQueues';
+import { discoveryQueue } from '@/lib/bullmqQueues';
 
 /**
  * [API-4] POST /api/jobs/create
@@ -21,8 +21,16 @@ export async function POST(req: Request) {
 
     const jobId = result.insertId;
 
-    // Optional: Auto-queue job via BullMQ
-    // await scrapeQueue.add('scrape', { jobId, keyword, location_filter, limit: total_urls_estimate });
+    // Trigger URL Discovery via BullMQ
+    await discoveryQueue.add('discover', { 
+      jobId, 
+      keyword, 
+      location_filter, 
+      limit: total_urls_estimate 
+    }, {
+      removeOnComplete: true,
+      removeOnFail: false
+    });
 
     console.log(`[JOB-CREATE] Created job ${jobId} for ${keyword} in ${location_filter} (Size: ${total_urls_estimate})`);
 

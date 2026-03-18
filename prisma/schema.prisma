@@ -13,7 +13,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model SulekhaLead {http://localhost:3000
+model SulekhaLead {
   id         BigInt   @id @default(autoincrement())
   mobile     String?  @db.VarChar(15)
   business   String?  @db.VarChar(500)

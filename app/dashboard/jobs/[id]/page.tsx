@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, use } from "react";
 import { api } from "@/lib/api";
 import { Spinner } from "@/components/ui/Spinner";
 import { Badge } from "@/components/ui/Badge";
@@ -19,7 +19,8 @@ import { JobProgress } from "@/types";
 /**
  * [UI] Job Details & Real-time Progress page.
  */
-export default function JobDetailsPage({ params }: { params: { id: string } }) {
+export default function JobDetailsPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = use(paramsPromise);
   const [progress, setProgress] = useState<JobProgress | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -42,7 +43,7 @@ export default function JobDetailsPage({ params }: { params: { id: string } }) {
     fetchProgress();
     const interval = setInterval(fetchProgress, 5000); // Poll every 5s
     return () => clearInterval(interval);
-  }, []);
+  }, [params.id]);
 
   if (loading) return <div className="flex justify-center py-20"><Spinner className="w-10 h-10 text-indigo-600" /></div>;
   if (error || !progress) return <div className="text-center py-20 text-rose-500 font-bold">Failed to load job progress.</div>;
