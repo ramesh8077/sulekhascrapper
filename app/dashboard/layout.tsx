@@ -16,14 +16,21 @@ export default function DashboardLayout({
 }) {
   const { user, loading } = useAuth();
   const [mounted, setMounted] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  useEffect(() => {
+    if (!mounted) return;
+    const isDesktop = window.innerWidth >= 768;
+    setSidebarOpen(isDesktop);
+  }, [mounted]);
+
   if (!mounted || loading) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-slate-900">
+      <div className="flex h-screen w-screen items-center justify-center bg-slate-50">
         <Spinner className="w-8 h-8 text-indigo-500" />
       </div>
     );
@@ -31,13 +38,25 @@ export default function DashboardLayout({
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
-      {/* Sidebar - fixed width */}
-      <Sidebar />
+      {/* Mobile backdrop */}
+      {sidebarOpen && (
+        <button
+          type="button"
+          aria-label="Close menu"
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-40 bg-slate-900/60 md:hidden"
+        />
+      )}
+
+      {/* Sidebar */}
+      <Sidebar
+        mobileOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        <Topbar user={user} />
-        
+        <Topbar user={user} sidebarOpen={sidebarOpen} onMenuClick={() => setSidebarOpen(true)} />
         <main className="flex-1 overflow-y-auto p-4 md:p-8 bg-slate-50">
           <div className="max-w-7xl mx-auto space-y-8">
             {children}

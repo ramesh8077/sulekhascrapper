@@ -11,10 +11,11 @@ export async function GET(req: Request) {
     const q = searchParams.get('q') || undefined;
     const category = searchParams.get('category') || undefined;
     const pin_code = searchParams.get('pin_code') || undefined;
+    const city = searchParams.get('city') || undefined;
     const page = parseInt(searchParams.get('page') || '1');
     const size = parseInt(searchParams.get('size') || '20');
 
-    const result = await searchLeads(q, category, pin_code, page, size);
+    const result = await searchLeads(q, category, pin_code, city, page, size);
 
     return NextResponse.json({
       ...result,

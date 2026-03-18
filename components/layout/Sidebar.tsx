@@ -2,15 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { 
-  LayoutDashboard, 
-  Search, 
-  BarChart3, 
-  Briefcase, 
-  Shield, 
+import {
+  LayoutDashboard,
+  BarChart3,
+  Briefcase,
+  Shield,
   LogOut,
   Database,
-  ArrowRightLeft
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
@@ -23,64 +22,101 @@ const navItems = [
   { name: "Scraping Jobs", href: "/dashboard/jobs", icon: Briefcase },
 ];
 
+interface SidebarProps {
+  mobileOpen?: boolean;
+  onClose?: () => void;
+}
+
 /**
- * [UI-SIDEBAR] Premium dark sidebar with navigation.
+ * [UI-SIDEBAR] Sidebar with blue/green accent theme.
  */
-export function Sidebar() {
+export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
   const pathname = usePathname();
   const logout = useAuthStore((state) => state.logout);
 
   const handleLogout = async () => {
     try {
-      await api.post('/auth/logout');
+      await api.post("/auth/logout");
       logout();
-      window.location.href = '/login';
+      window.location.href = "/login";
     } catch (e) {}
+    onClose?.();
   };
 
   return (
-    <aside className="w-64 bg-[#0F172A] flex flex-col h-full border-r border-slate-800 shrink-0 hidden md:flex">
-      {/* Logo Section */}
-      <div className="p-6 flex items-center gap-3">
-        <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
-          <Shield className="w-5 h-5 text-white" />
+    <aside
+      className={cn(
+        "w-64 md:w-80 flex flex-col h-full shrink-0 bg-gradient-to-b from-slate-800 via-slate-900 to-slate-800 border-r border-slate-700/60 z-50",
+        mobileOpen
+          ? "flex fixed inset-y-0 left-0 md:relative md:z-auto md:inset-auto animate-in fade-in duration-200"
+          : "hidden"
+      )}
+    >
+      {/* Logo + close (mobile & desktop) */}
+      <div className="p-5 border-b border-slate-700/60 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/20 ring-2 ring-white/10 shrink-0">
+            <Shield className="w-5 h-5 text-white" />
+          </div>
+          <div className="min-w-0">
+            <span className="text-lg font-bold text-white tracking-tight block truncate">
+              Sulekha Ops
+            </span>
+            <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">
+              Lead Scraper
+            </span>
+          </div>
         </div>
-        <span className="text-xl font-bold text-white tracking-tight">Sulekha Ops</span>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close sidebar"
+          className="p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg shrink-0 transition-colors"
+        >
+          <X className="w-5 h-5" />
+        </button>
       </div>
 
-      {/* Nav Section */}
-      <nav className="flex-1 px-4 space-y-1 mt-4">
+      {/* Nav */}
+      <nav className="flex-1 px-3 py-4 space-y-1">
         {navItems.map((item) => {
-          const isActive = pathname === item.href;
+          const isActive =
+            pathname === item.href ||
+            (item.href !== "/dashboard" && pathname.startsWith(item.href));
           return (
             <Link
               key={item.href}
               href={item.href}
               className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all group",
-                isActive 
-                  ? "bg-indigo-600/10 text-indigo-400 border border-indigo-500/20" 
-                  : "text-slate-400 hover:text-white hover:bg-slate-800"
+                "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group",
+                isActive
+                  ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-sm shadow-emerald-500/5"
+                  : "text-slate-400 hover:text-slate-100 hover:bg-slate-800/80 border border-transparent"
               )}
             >
-              <item.icon className={cn("w-5 h-5", isActive ? "text-indigo-400" : "group-hover:text-white")} />
-              <span className="font-medium">{item.name}</span>
+              <item.icon
+                className={cn(
+                  "w-5 h-5 shrink-0",
+                  isActive ? "text-emerald-400" : "group-hover:text-cyan-400"
+                )}
+              />
+              <span className="font-medium text-sm">{item.name}</span>
               {isActive && (
-                <div className="ml-auto w-1.5 h-1.5 rounded-full bg-indigo-400 shadow-sm shadow-indigo-400/50" />
+                <div className="ml-auto w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)]" />
               )}
             </Link>
           );
         })}
       </nav>
 
-      {/* Footer Section */}
-      <div className="p-4 border-t border-slate-800/50">
+      {/* Footer */}
+      <div className="p-3 border-t border-slate-700/60">
         <button
           onClick={handleLogout}
-          className="flex items-center gap-3 w-full px-3 py-2.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/5 rounded-xl transition-all"
+          className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition-all duration-200"
         >
-          <LogOut className="w-5 h-5" />
-          <span className="font-medium">Sign Out</span>
+          <LogOut className="w-5 h-5 shrink-0" />
+          <span className="font-medium text-sm">Sign Out</span>
         </button>
       </div>
     </aside>

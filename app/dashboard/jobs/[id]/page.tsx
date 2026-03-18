@@ -14,6 +14,7 @@ import {
   XCircle
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { JobProgress } from "@/types";
 
 /**
@@ -21,21 +22,31 @@ import { JobProgress } from "@/types";
  */
 export default function JobDetailsPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
   const params = use(paramsPromise);
+  const router = useRouter();
   const [progress, setProgress] = useState<JobProgress | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [killing, setKilling] = useState(false);
 
   const fetchProgress = async () => {
     try {
       const resp = await api.get(`/jobs/${params.id}/progress`);
       setProgress(resp.data);
-      if (resp.data.status === 'completed') {
-        // Stop polling if completed
-      }
     } catch (e) {
       setError(true);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleKillProcess = async () => {
+    setKilling(true);
+    try {
+      await api.delete(`/jobs/${params.id}`);
+      router.push("/dashboard/jobs");
+    } catch (e) {
+      console.error(e);
+      setKilling(false);
     }
   };
 
@@ -82,9 +93,15 @@ export default function JobDetailsPage({ params: paramsPromise }: { params: Prom
                 {progress.eta_minutes} mins left
               </p>
             </div>
-            <button className="px-4 py-2 text-rose-600 font-bold text-xs bg-rose-50 border border-rose-100 rounded-xl hover:bg-rose-100 transition-all flex items-center gap-2">
-              <XCircle className="w-4 h-4" />
-              Kill Process
+            <button
+              type="button"
+              onClick={handleKillProcess}
+              disabled={killing}
+              className="px-4 py-2 text-rose-600 font-bold text-xs bg-rose-50 border border-rose-100 rounded-xl hover:bg-rose-100 transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              title="Delete this job and all its leads permanently"
+            >
+              <XCircle className={`w-4 h-4 ${killing ? 'animate-pulse' : ''}`} />
+              {killing ? 'Deleting…' : 'Kill Process'}
             </button>
           </div>
         </div>
