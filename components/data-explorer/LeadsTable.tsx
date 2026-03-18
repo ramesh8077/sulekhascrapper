@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { SulekhaLead } from "@/types";
-import { Copy, MapPin, Phone, Tag, ExternalLink } from "lucide-react";
+import { Copy, MapPin, Tag, Check } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 
 interface LeadsTableProps {
@@ -12,6 +13,8 @@ interface LeadsTableProps {
  * [UI] High-performance table for lead data.
  */
 export function LeadsTable({ leads }: LeadsTableProps) {
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
   if (leads.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center p-20 text-slate-400">
@@ -23,9 +26,27 @@ export function LeadsTable({ leads }: LeadsTableProps) {
     );
   }
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    // You could add a toast notification here
+  const copyToClipboard = async (text: string, key: string) => {
+    const str = String(text ?? "").trim();
+    if (!str) return;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(str);
+      } else {
+        const textarea = document.createElement("textarea");
+        textarea.value = str;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textarea);
+      }
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 2000);
+    } catch (_) {
+      // Ignore clipboard errors
+    }
   };
 
   return (
@@ -33,16 +54,19 @@ export function LeadsTable({ leads }: LeadsTableProps) {
       <table className="w-full text-left border-collapse">
         <thead className="bg-slate-50/80 border-b border-slate-200 sticky top-0 z-20 backdrop-blur-md">
           <tr>
+            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest w-16">Sr No.</th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Business</th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Contact Info</th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Location</th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Category</th>
-            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest text-right">Source</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {leads.map((lead) => (
+          {leads.map((lead, index) => (
             <tr key={lead.unique_key} className="hover:bg-slate-50/50 transition-colors group">
+              <td className="px-6 py-4 text-slate-500 font-medium tabular-nums">
+                {index + 1}
+              </td>
               <td className="px-6 py-4 max-w-xs">
                 <div className="flex flex-col">
                   <span className="font-bold text-slate-900 line-clamp-1">{lead.business}</span>
@@ -55,11 +79,21 @@ export function LeadsTable({ leads }: LeadsTableProps) {
                     <span className="text-sm font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg border border-indigo-100">
                       {lead.mobile}
                     </span>
-                    <button 
-                      onClick={() => copyToClipboard(lead.mobile!)}
-                      className="p-1 hover:bg-slate-100 rounded text-slate-400 opacity-0 group-hover/contact:opacity-100 transition-all"
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        copyToClipboard(lead.mobile!, lead.unique_key);
+                      }}
+                      className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-indigo-600 transition-all inline-flex items-center justify-center"
+                      title="Copy number"
                     >
-                      <Copy className="w-3 h-3" />
+                      {copiedKey === lead.unique_key ? (
+                        <Check className="w-4 h-4 text-emerald-500" />
+                      ) : (
+                        <Copy className="w-4 h-4" />
+                      )}
                     </button>
                   </div>
                 ) : (
@@ -82,16 +116,6 @@ export function LeadsTable({ leads }: LeadsTableProps) {
                   <Tag className="w-3 h-3 text-indigo-400" />
                   <span className="text-xs font-medium text-slate-600">{lead.category?.split(',')[0]}</span>
                 </div>
-              </td>
-              <td className="px-6 py-4 text-right">
-                <a 
-                  href={lead.source_url} 
-                  target="_blank" 
-                  rel="noopener noreferrer"
-                  className="inline-flex p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                </a>
               </td>
             </tr>
           ))}

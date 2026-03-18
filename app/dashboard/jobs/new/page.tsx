@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { Zap, ArrowLeft, Info, HelpCircle } from "lucide-react";
+import { Zap, ArrowLeft, Info } from "lucide-react";
 import Link from "next/link";
 import { Spinner } from "@/components/ui/Spinner";
 
@@ -23,116 +23,133 @@ export default function NewJobPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const resp = await api.post('/jobs/create', formData);
+      const resp = await api.post("/jobs/create", formData);
       router.push(`/dashboard/jobs/${resp.data.job_id}`);
     } catch (e) {
       console.error(e);
-      alert('Failed to create job. Please try again.');
+      alert("Failed to create job. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="max-w-2xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <Link 
+    <div className="max-w-xl mx-auto animate-in fade-in duration-400">
+      <Link
         href="/dashboard/jobs"
-        className="text-slate-500 hover:text-indigo-600 flex items-center gap-1 mb-6 transition-colors group"
+        className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-slate-800 mb-8 transition-colors"
       >
-        <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
+        <ArrowLeft className="w-4 h-4" />
         Back to Jobs
       </Link>
 
-      <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-xl relative overflow-hidden">
-        {/* Glow effect */}
-        <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/5 rounded-full -translate-y-1/2 translate-x-1/2 blur-3xl" />
-        
-        <div className="relative z-10">
-          <div className="flex items-center gap-3 mb-8">
-            <div className="w-12 h-12 bg-indigo-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-500/20">
-              <Zap className="w-6 h-6 text-white fill-current" />
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="border-b border-slate-100 bg-slate-50/50 px-6 py-5">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center">
+              <Zap className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Configure New Extraction</h1>
-              <p className="text-sm text-slate-500 mt-0.5">Define your lead generation target</p>
+              <h1 className="text-xl font-semibold text-slate-900">
+                New extraction
+              </h1>
+              <p className="text-sm text-slate-500">Set category, city and max leads.</p>
+            </div>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                Category
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Packers and Movers"
+                className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-lg bg-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors"
+                value={formData.keyword}
+                onChange={(e) =>
+                  setFormData({ ...formData, keyword: e.target.value })
+                }
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                City
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Bangalore, Mumbai"
+                className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-lg bg-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors"
+                value={formData.location_filter}
+                onChange={(e) =>
+                  setFormData({ ...formData, location_filter: e.target.value })
+                }
+              />
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <label className="text-sm font-bold text-slate-700 ml-1">Target Category</label>
-                <div className="relative group">
-                  <input 
-                    type="text"
-                    required
-                    placeholder="e.g. Packers and Movers"
-                    className="w-full px-4 py-3 bg-slate-50 border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/5 transition-all outline-none"
-                    value={formData.keyword}
-                    onChange={(e) => setFormData({...formData, keyword: e.target.value})}
-                  />
-                </div>
-              </div>
-              
-              <div className="space-y-2">
-                <label className="text-sm font-bold text-slate-700 ml-1">Target City</label>
-                <div className="relative group">
-                  <input 
-                    type="text"
-                    placeholder="e.g. Bangalore, Mumbai"
-                    className="w-full px-4 py-3 bg-slate-50 border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/5 transition-all outline-none"
-                    value={formData.location_filter}
-                    onChange={(e) => setFormData({...formData, location_filter: e.target.value})}
-                  />
-                </div>
-              </div>
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-sm font-medium text-slate-700">
+                Max leads
+              </label>
+              <span className="text-sm font-semibold text-emerald-600 tabular-nums bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-100">
+                {formData.total_urls_estimate.toLocaleString()}
+              </span>
             </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between ml-1">
-                <label className="text-sm font-bold text-slate-700">Data Size (Max Leads)</label>
-                <span className="text-xs font-bold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100 italic">
-                  {formData.total_urls_estimate.toLocaleString()} results
-                </span>
-              </div>
-              <input 
-                type="range"
-                min="100"
-                max="50000"
-                step="500"
-                className="w-full h-3 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-indigo-600 hover:accent-indigo-500 transition-all"
-                value={formData.total_urls_estimate}
-                onChange={(e) => setFormData({...formData, total_urls_estimate: parseInt(e.target.value)})}
-              />
-              <div className="flex justify-between text-[10px] font-bold text-slate-400 px-1 uppercase tracking-wider">
-                <span>Quick Scan (100)</span>
-                <span>Deep Search (50,000)</span>
-              </div>
+            <input
+              type="range"
+              min="100"
+              max="50000"
+              step="500"
+              className="w-full h-2.5 bg-slate-200 rounded-full appearance-none cursor-pointer accent-emerald-500 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-emerald-500 [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:cursor-pointer [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-emerald-500 [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white"
+              value={formData.total_urls_estimate}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  total_urls_estimate: parseInt(e.target.value, 10),
+                })
+              }
+            />
+            <div className="flex justify-between mt-1 text-xs text-slate-400">
+              <span>100</span>
+              <span>50,000</span>
             </div>
+          </div>
 
-            <div className="bg-indigo-50 border border-indigo-100 p-4 rounded-2xl flex gap-3">
-              <Info className="w-5 h-5 text-indigo-500 shrink-0" />
-              <p className="text-xs text-indigo-700 leading-relaxed font-medium">
-                Note: Creating a job prepares the system for extraction. You will need to run the CLI command 
-                <code className="bg-indigo-600/10 px-1 py-0.5 rounded mx-1 text-indigo-800">npm run load-urls</code> 
-                to import URLs from <code className="bg-indigo-600/10 px-1 py-0.5 rounded text-indigo-800">urls.txt</code> to start the worker.
-              </p>
-            </div>
+          {/* <div className="flex gap-3 p-3.5 rounded-lg bg-slate-50 border border-slate-100">
+            <Info className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+            <p className="text-xs text-slate-600 leading-relaxed">
+              After creating the job, run{" "}
+              <code className="px-1.5 py-0.5 rounded bg-slate-200/80 font-mono text-slate-700">
+                npm run load-urls
+              </code>{" "}
+              to import URLs from{" "}
+              <code className="px-1.5 py-0.5 rounded bg-slate-200/80 font-mono text-slate-700">
+                urls.txt
+              </code>{" "}
+              and start the worker.
+            </p>
+          </div> */}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-bold shadow-xl shadow-indigo-500/20 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-            >
-              {loading ? <Spinner className="w-5 h-5" /> : (
-                <>
-                  <Zap className="w-5 h-5 fill-white" />
-                  Initiate Scraper
-                </>
-              )}
-            </button>
-          </form>
-        </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-sm font-semibold rounded-lg transition-colors flex items-center justify-center gap-2"
+          >
+            {loading ? (
+              <Spinner className="w-4 h-4" />
+            ) : (
+              <>
+                <Zap className="w-4 h-4" />
+                Start extraction
+              </>
+            )}
+          </button>
+        </form>
       </div>
     </div>
   );

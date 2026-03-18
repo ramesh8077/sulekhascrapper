@@ -14,15 +14,18 @@ export function useLeads() {
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
+  const [city, setCity] = useState('');
 
   const fetchLeads = async () => {
     setLoading(true);
     try {
-      const resp = await api.get('/leads/search', {
-        params: { q: query, category, page, size: 20 }
-      });
-      setLeads(resp.data.results);
-      setTotal(resp.data.total);
+      const params: Record<string, string | number> = { page, size: 20 };
+      if (query?.trim()) params.q = query.trim();
+      if (category?.trim()) params.category = category.trim();
+      if (city?.trim()) params.city = city.trim();
+      const resp = await api.get('/leads/search', { params });
+      setLeads(resp.data.results ?? []);
+      setTotal(resp.data.total ?? 0);
     } catch (error) {
       console.error('Leads Fetch Error:', error);
     } finally {
@@ -32,11 +35,17 @@ export function useLeads() {
 
   useEffect(() => {
     fetchLeads();
-  }, [page, category]); // Fetch on page/category change
+  }, [page, category, city]);
 
   const search = () => {
     setPage(1);
     fetchLeads();
+  };
+
+  const applyFilters = (cat: string, c: string) => {
+    setCategory(cat);
+    setCity(c);
+    setPage(1);
   };
 
   return {
@@ -49,6 +58,9 @@ export function useLeads() {
     setQuery,
     category,
     setCategory,
-    search
+    city,
+    setCity,
+    search,
+    applyFilters,
   };
 }

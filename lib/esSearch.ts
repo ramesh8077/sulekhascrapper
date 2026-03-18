@@ -13,6 +13,7 @@ export async function searchLeads(
   query?: string,
   category?: string,
   pinCode?: string,
+  city?: string,
   page: number = 1,
   size: number = 20
 ) {
@@ -32,8 +33,9 @@ export async function searchLeads(
     }
 
     const filter: any[] = [];
-    if (category) filter.push({ term: { 'category.raw': category } });
+    if (category) filter.push({ match: { category } });
     if (pinCode) filter.push({ term: { pin_code: pinCode } });
+    if (city) filter.push({ match: { address: city } });
 
     const body = await esClient.search({
       index: CONFIG.ES.index,
@@ -63,14 +65,18 @@ export async function searchLeads(
       params.push(q, q, q, q);
     }
     if (category) {
-      sql += ' AND category = ?';
-      params.push(category);
+      sql += ' AND category LIKE ?';
+      params.push(`%${category}%`);
     }
     if (pinCode) {
       sql += ' AND pin_code = ?';
       params.push(pinCode);
     }
-    
+    if (city) {
+      sql += ' AND address LIKE ?';
+      params.push(`%${city}%`);
+    }
+
     const [countResult]: any = await pool.query(`SELECT COUNT(*) as total FROM (${sql}) as t`, params);
     sql += ' ORDER BY scraped_at DESC LIMIT ? OFFSET ?';
     params.push(size, offset);

@@ -2,7 +2,7 @@
 
 import { useLeads } from "@/hooks/useLeads";
 import { SearchBar } from "@/components/data-explorer/SearchBar";
-import { FilterPanel } from "@/components/data-explorer/FilterPanel";
+import { FilterPopup } from "@/components/data-explorer/FilterPopup";
 import { LeadsTable } from "@/components/data-explorer/LeadsTable";
 import { ExportButton } from "@/components/data-explorer/ExportButton";
 import { Pagination } from "@/components/ui/Pagination";
@@ -10,85 +10,119 @@ import { Spinner } from "@/components/ui/Spinner";
 import { Database, Filter } from "lucide-react";
 import { useState } from "react";
 
-/**
- * [UI-DATA-EXPLORER] Data Explorer page.
- * Real-time search and filter interface for extracted leads.
- */
 export default function DataExplorerPage() {
-  const { 
-    leads, 
-    total, 
-    loading, 
-    page, 
-    setPage, 
-    query, 
-    setQuery, 
-    category, 
-    setCategory, 
-    search 
+  const {
+    leads,
+    total,
+    loading,
+    page,
+    setPage,
+    query,
+    setQuery,
+    category,
+    city,
+    search,
+    applyFilters,
   } = useLeads();
-  
-  const [showFilters, setShowFilters] = useState(false);
+
+  const [filterOpen, setFilterOpen] = useState(false);
+  const hasActiveFilters = !!(category?.trim() || city?.trim());
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+
+      {/* HEADER */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
         <div>
           <h1 className="text-3xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
-            <Database className="w-8 h-8 text-indigo-600" />
-            Lead Explorer
+            <span className="p-2 rounded-xl bg-indigo-100">
+              <Database className="w-7 h-7 text-indigo-600" />
+            </span>
+            <span className="text-indigo-500">Lead Explorer</span> 
           </h1>
-          <p className="text-slate-500 mt-1">Search through {total.toLocaleString()} enterprise leads</p>
+          <p className="text-slate-500 mt-2">
+            Search through{" "}
+            <span className="font-semibold text-slate-700">
+              {total.toLocaleString()}
+            </span>{" "}
+            enterprise leads
+          </p>
         </div>
-        
+
         <div className="flex items-center gap-3">
           <ExportButton category={category} />
         </div>
       </div>
 
-      {/* Search and Filter Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row gap-4">
+      {/* SEARCH + FILTER */}
+      <div className="bg-white/80 backdrop-blur-lg p-5 rounded-2xl border border-slate-200 shadow-md flex flex-col md:flex-row gap-4 transition-all hover:shadow-lg">
+
+        {/* Search */}
         <div className="flex-1">
           <SearchBar value={query} onChange={setQuery} onSearch={search} />
         </div>
-        <button 
-          onClick={() => setShowFilters(!showFilters)}
-          className={`px-4 py-2 rounded-xl border flex items-center gap-2 transition-all ${
-            showFilters || category 
-              ? "bg-indigo-50 border-indigo-200 text-indigo-700" 
-              : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+
+        {/* Filter Button */}
+        <button
+          type="button"
+          onClick={() => setFilterOpen(true)}
+          className={`relative px-5 py-2.5 rounded-xl border flex items-center gap-2 font-medium transition-all duration-300 ${
+            hasActiveFilters
+              ? "bg-gradient-to-r from-indigo-50 to-indigo-100 border-indigo-200 text-indigo-700 shadow-sm"
+              : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:shadow-sm"
           }`}
         >
           <Filter className="w-4 h-4" />
-          Filters {category && <span className="w-2 h-2 rounded-full bg-indigo-500" />}
+          Filters
+
+          {/* Active dot */}
+          {hasActiveFilters && (
+            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
+          )}
         </button>
       </div>
 
-      {showFilters && (
-        <div className="animate-in slide-in-from-top-2 duration-300">
-          <FilterPanel 
-            category={category} 
-            setCategory={(val) => { setCategory(val); setPage(1); }} 
-          />
-        </div>
-      )}
+      {/* FILTER POPUP */}
+      <FilterPopup
+        open={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        category={category}
+        city={city}
+        onApply={applyFilters}
+      />
 
-      {/* Leads Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden min-h-[400px] relative">
+      {/* TABLE SECTION */}
+      <div className="relative rounded-2xl border border-slate-200 bg-white/80 backdrop-blur-lg shadow-md overflow-hidden hover:shadow-lg transition-all">
+
+        {/* top gradient bar */}
+        <div className="h-1 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
+
+        {/* Loading overlay */}
         {loading && (
-          <div className="absolute inset-0 bg-white/50 backdrop-blur-[1px] z-10 flex items-center justify-center">
-            <Spinner className="w-10 h-10 text-indigo-600" />
+          <div className="absolute inset-0 bg-white/60 backdrop-blur-sm z-20 flex flex-col items-center justify-center gap-3">
+            <Spinner className="w-10 h-10 text-indigo-600 animate-spin" />
+            <p className="text-sm text-slate-500">Fetching leads...</p>
           </div>
         )}
-        
+
+        {/* Table */}
         <LeadsTable leads={leads} />
-        
+
+        {/* Empty state */}
+        {!loading && leads.length === 0 && (
+          <div className="py-20 text-center text-slate-500">
+            <p className="text-lg font-medium">No leads found</p>
+            <p className="text-sm mt-1">Try adjusting your filters or search</p>
+          </div>
+        )}
+
+        {/* Pagination */}
         {leads.length > 0 && (
-          <div className="p-4 border-t border-slate-100 bg-slate-50/50">
-            <Pagination 
-              current={page} 
-              total={Math.ceil(total / 20)} 
-              onChange={setPage} 
+          <div className="p-4 border-t border-slate-100 bg-slate-50/60 backdrop-blur flex justify-end">
+            <Pagination
+              current={page}
+              total={Math.ceil(total / 20)}
+              onChange={setPage}
             />
           </div>
         )}

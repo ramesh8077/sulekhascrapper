@@ -1,17 +1,34 @@
+"use client";
+
 import { Badge } from "@/components/ui/Badge";
 import { ScrapeJob } from "@/types";
-import { format } from "date-fns";
-import { ExternalLink, Play, Trash2 } from "lucide-react";
+import { ExternalLink, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 
 interface RecentJobsTableProps {
   jobs: ScrapeJob[];
+  onDelete?: (jobId: number) => void | Promise<void>;
 }
 
 /**
  * [UI] Table component for displaying recent scraping jobs.
  */
-export function RecentJobsTable({ jobs }: RecentJobsTableProps) {
+export function RecentJobsTable({ jobs, onDelete }: RecentJobsTableProps) {
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const handleDelete = async (e: React.MouseEvent, jobId: number) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!onDelete || deletingId !== null) return;
+    setDeletingId(jobId);
+    try {
+      await onDelete(jobId);
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   if (jobs.length === 0) {
     return (
       <div className="p-8 text-center text-slate-500">
@@ -25,16 +42,19 @@ export function RecentJobsTable({ jobs }: RecentJobsTableProps) {
       <table className="w-full text-left border-collapse">
         <thead>
           <tr className="bg-slate-50/50 border-b border-slate-200">
+            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest w-16">Sr No.</th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Job Details</th>
-            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Progress</th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Leads</th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Status</th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest text-right">Actions</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {jobs.map((job) => (
+          {jobs.map((job, index) => (
             <tr key={job.id} className="hover:bg-slate-50/50 transition-colors group">
+              <td className="px-6 py-4 text-slate-500 font-medium tabular-nums">
+                {index + 1}
+              </td>
               <td className="px-6 py-4">
                 <div className="flex flex-col">
                   <span className="font-semibold text-slate-900">{job.keyword || 'Bulk Extraction'}</span>
@@ -42,17 +62,6 @@ export function RecentJobsTable({ jobs }: RecentJobsTableProps) {
                     Created {new Date(job.created_at).toLocaleString()}
                   </span>
                 </div>
-              </td>
-              <td className="px-6 py-4">
-                <div className="w-full max-w-[120px] bg-slate-100 h-1.5 rounded-full overflow-hidden">
-                  <div 
-                    className="bg-indigo-500 h-full transition-all duration-1000"
-                    style={{ width: `${Math.min(100, (job.processed_urls / job.total_urls_estimate) * 100 || 0)}%` }}
-                  />
-                </div>
-                <span className="text-[10px] font-bold text-slate-500 mt-1 block">
-                  {job.processed_urls} / {job.total_urls_estimate} URLs
-                </span>
               </td>
               <td className="px-6 py-4">
                 <span className="text-sm font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg">
@@ -70,8 +79,14 @@ export function RecentJobsTable({ jobs }: RecentJobsTableProps) {
                   >
                     <ExternalLink className="w-4 h-4" />
                   </Link>
-                  <button className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all">
-                    <Trash2 className="w-4 h-4" />
+                  <button
+                    type="button"
+                    onClick={(e) => handleDelete(e, job.id)}
+                    disabled={!!onDelete && deletingId === job.id}
+                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                    title="Delete job"
+                  >
+                    <Trash2 className={`w-4 h-4 ${deletingId === job.id ? 'animate-pulse' : ''}`} />
                   </button>
                 </div>
               </td>
