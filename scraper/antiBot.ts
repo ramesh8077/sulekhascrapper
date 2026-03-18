@@ -1,14 +1,19 @@
 import { CONFIG } from '../config';
 import { sleep} from '../lib/utils';
 import axios from 'axios';
-import { UserAgent } from 'fake-useragent';
 
 /**
  * [SC-2] Anti-Bot Engine with 3-layer fallback.
  */
 
+const USER_AGENTS = [
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36",
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:122.0) Gecko/20100101 Firefox/122.0",
+];
+
 let freeProxyPool: string[] = [];
-const ua = UserAgent;
 
 /**
  * Layer 1: Smart delay and session rotation.
@@ -110,5 +115,5 @@ export function getProxy(): string | null {
 }
 
 export function getUserAgent(): string {
-  return "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36";
+  return USER_AGENTS[Math.floor(Math.random() * USER_AGENTS.length)];
 }

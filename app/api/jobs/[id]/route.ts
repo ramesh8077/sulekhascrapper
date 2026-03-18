@@ -7,9 +7,9 @@ import { pool } from '@/lib/mysqlPool';
  * [API-5] GET /api/jobs/[id]
  * Gets single job detail.
  */
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const jobId = params.id;
+    const { id: jobId } = await params;
     const [rows]: [any[], any] = await pool.query('SELECT * FROM scraping_jobs WHERE id = ?', [jobId]);
     
     if (rows.length === 0) {
@@ -22,9 +22,9 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   }
 }
 
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const jobId = params.id;
+    const { id: jobId } = await params;
     await pool.query('UPDATE scraping_jobs SET status = "cancelled" WHERE id = ?', [jobId]);
     
     return NextResponse.json({ success: true, message: 'Job cancelled' });

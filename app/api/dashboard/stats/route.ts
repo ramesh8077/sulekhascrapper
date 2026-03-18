@@ -2,20 +2,22 @@ import { NextResponse } from 'next/server';
 import { pool } from '@/lib/mysqlPool';
 import { getProgress } from '@/scraper/urlQueue';
 import { scrapeQueue } from '@/lib/bullmqQueues';
+import { getQuickStats } from '@/lib/esSearch';
 
 /**
  * [API-3] GET /api/dashboard/stats
- * Aggregates stats from MySQL, Redis, and BullMQ.
+ * Aggregates stats from MySQL, Redis, BullMQ, and Elasticsearch.
  */
 export async function GET() {
   try {
     const today = new Date().toISOString().slice(0, 10);
 
-    // SQL queries for stats
-    const [totalLeadsResult]: any = await pool.query('SELECT COUNT(*) as total FROM sulekha_leads');
-    const [leadsTodayResult]: any = await pool.query('SELECT COUNT(*) as total FROM sulekha_leads WHERE DATE(scraped_at) = ?', [today]);
+    // SQL queries for small tables (jobs)
     const [jobsTodayResult]: any = await pool.query('SELECT COUNT(*) as total FROM scraping_jobs WHERE DATE(created_at) = ?', [today]);
     const [activeJobsResult]: any = await pool.query('SELECT COUNT(*) as total FROM scraping_jobs WHERE status = "running"');
+
+    // Fast ES queries for large tables (leads)
+    const esStats = await getQuickStats();
 
     // Redis progress stats
     const progress = await getProgress();
@@ -24,9 +26,9 @@ export async function GET() {
     const queueSize = await scrapeQueue.count();
 
     const stats = {
-      total_leads: totalLeadsResult[0].total,
+      total_leads: esStats.total_leads,
       jobs_today: jobsTodayResult[0].total,
-      leads_today: leadsTodayResult[0].total,
+      leads_today: esStats.leads_today,
       active_jobs: activeJobsResult[0].total,
       success_rate: progress.total > 0 ? (progress.done / progress.total) * 100 : 0,
       queue_size: queueSize,

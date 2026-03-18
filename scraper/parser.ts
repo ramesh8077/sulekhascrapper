@@ -21,19 +21,23 @@ export function parseSulekhaPage(html: string, url: string): ParsedLead | null {
   
   // Strategy 1: JSON-LD (Highest accuracy)
   const strategy1 = parseStrategy1($);
-  if (strategy1 && strategy1.business) return { ...strategy1, source_url: url };
+  if (strategy1 && strategy1.business) return { ...strategy1, source_url: url } as any;
 
   // Strategy 2: CSS V1 (Main site layout)
   const strategy2 = parseStrategy2($);
-  if (strategy2 && strategy2.business) return { ...strategy2, source_url: url };
+  if (strategy2 && strategy2.business) return { ...strategy2, source_url: url } as any;
 
   // Strategy 3: CSS V2 (Alternate layout)
   const strategy3 = parseStrategy3($);
-  if (strategy3 && strategy3.business) return { ...strategy3, source_url: url };
+  if (strategy3 && strategy3.business) return { ...strategy3, source_url: url } as any;
 
   // Strategy 4: Microdata
   const strategy4 = parseStrategy4($);
-  if (strategy4 && strategy4.business) return { ...strategy4, source_url: url };
+  if (strategy4 && strategy4.business) return { ...strategy4, source_url: url } as any;
+
+  // Strategy 5: Profile Layout (New)
+  const strategy5 = parseStrategy5($);
+  if (strategy5 && strategy5.business) return { ...strategy5, source_url: url } as any;
 
   return null;
 }
@@ -92,4 +96,21 @@ function parseStrategy4($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
   const pin_code = $('[itemprop="postalCode"]').text().trim() || address.match(/\b\d{6}\b/)?.[0] || null;
 
   return business ? { business, mobile, address, pin_code } : null;
+}
+
+function parseStrategy5($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
+  const business = $('h1').first().text().trim();
+  const mobile = $('a[href^="tel:"]').first().attr('href')?.replace('tel:', '').trim();
+  
+  // Find address by looking for the sibling of the div containing "Address" text
+  let address = '';
+  $('div').each((_, el) => {
+    if ($(el).text().trim() === 'Address') {
+      address = $(el).next().text().trim();
+    }
+  });
+
+  const pin_code = address.match(/\b\d{6}\b/)?.[0] || null;
+
+  return business && (mobile || address) ? { business, mobile, address, pin_code } : null;
 }

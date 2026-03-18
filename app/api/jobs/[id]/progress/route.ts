@@ -7,9 +7,10 @@ import { pool } from '@/lib/mysqlPool';
  * Returns real-time progress of a scraping job.
  * Reads from Redis progress HASH.
  */
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const jobId = parseInt(params.id);
+    const { id } = await params;
+    const jobId = parseInt(id);
     const progress = await getProgress();
 
     // Fetch leads collected for this specific job from MySQL

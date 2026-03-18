@@ -66,6 +66,48 @@ export async function loadUrlsToRedis(filepath: string): Promise<void> {
 }
 
 /**
+ * Adds a list of URLs to the Redis queue.
+ * [C2] Batched inserts. [C3] Checks done_urls for resume capability.
+ */
+export async function addUrlsToQueue(urls: string[], force: boolean = false): Promise<number> {
+  const batchSize = CONFIG.SCRAPER.urlBatchSize;
+  let addedCount = 0;
+  let batch: string[] = [];
+
+  for (const url of urls) {
+    // When force=true (new job), skip the done_urls check so fresh jobs always get all URLs
+    if (!force) {
+      const isDone = await redis.sismember('sulekha:done_urls', url);
+      if (isDone) continue;
+    } else {
+      // Remove from done_urls so it can be claimed again
+      await redis.srem('sulekha:done_urls', url);
+      await redis.del(`sulekha:claim:${url}`);
+    }
+
+    batch.push(url);
+
+    if (batch.length >= batchSize) {
+      await redis.rpush('sulekha:url_queue', ...batch);
+      addedCount += batch.length;
+      batch = [];
+    }
+  }
+
+  if (batch.length > 0) {
+    await redis.rpush('sulekha:url_queue', ...batch);
+    addedCount += batch.length;
+  }
+
+  // Update total progress
+  if (addedCount > 0) {
+    await redis.hincrby('sulekha:progress', 'total', addedCount);
+  }
+
+  return addedCount;
+}
+
+/**
  * Claims a URL atomically using Redis SET NX.
  * [BQ-3] Claim URL atomically with Redis SET NX.
  */
