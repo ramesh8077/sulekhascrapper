@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { X, MapPin, Tag } from "lucide-react";
+import { createPortal } from "react-dom";
 
 interface FilterPopupProps {
   open: boolean;
@@ -17,7 +18,13 @@ interface FilterPopupProps {
 export function FilterPopup({ open, onClose, category, city, onApply }: FilterPopupProps) {
   const [localCategory, setLocalCategory] = useState(category);
   const [localCity, setLocalCity] = useState(city);
+  const [mounted, setMounted] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setMounted(true);
+    return () => setMounted(false);
+  }, []);
 
   useEffect(() => {
     setLocalCategory(category);
@@ -32,7 +39,7 @@ export function FilterPopup({ open, onClose, category, city, onApply }: FilterPo
     return () => document.removeEventListener("keydown", handleEscape);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
   const handleApply = () => {
     onApply(localCategory.trim(), localCity.trim());
@@ -50,11 +57,11 @@ export function FilterPopup({ open, onClose, category, city, onApply }: FilterPo
     if (e.target === overlayRef.current) onClose();
   };
 
-  return (
+  return createPortal(
     <div
       ref={overlayRef}
       onClick={handleOverlayClick}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/20 backdrop-blur-[2px] animate-in fade-in duration-200"
     >
       <div
         role="dialog"
@@ -127,6 +134,7 @@ export function FilterPopup({ open, onClose, category, city, onApply }: FilterPo
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
