@@ -109,7 +109,7 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
           </button>
         )}
 
-        <div className="max-w-2xl w-full hidden sm:flex items-center">
+        <div className="max-w-6xl w-full hidden sm:flex items-center -ml-7">
           <div className="w-full py-2.5 px-4 rounded-xl border border-slate-200 bg-gradient-to-r from-slate-50 to-indigo-50/60 overflow-hidden">
             <p
               className={`text-lg md:text-xl leading-tight font-bold text-slate-700 whitespace-nowrap transition-all duration-300 ${
