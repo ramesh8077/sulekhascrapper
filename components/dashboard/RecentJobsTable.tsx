@@ -46,7 +46,7 @@ export function RecentJobsTable({ jobs, onDelete }: RecentJobsTableProps) {
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Job Details</th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Leads</th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Status</th>
-            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest text-right">Actions</th>
+            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest text-center">Actions</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -71,14 +71,14 @@ export function RecentJobsTable({ jobs, onDelete }: RecentJobsTableProps) {
               <td className="px-6 py-4">
                 <Badge variant={job.status}>{job.status}</Badge>
               </td>
-              <td className="px-6 py-4 text-right">
-                <div className="flex items-center justify-end gap-2">
-                  <Link 
+              <td className="px-6 py-4">
+                <div className="flex justify-center">
+                  {/* <Link 
                     href={`/dashboard/jobs/${job.id}`}
                     className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
                   >
                     <ExternalLink className="w-4 h-4" />
-                  </Link>
+                  </Link> */}
                   <button
                     type="button"
                     onClick={(e) => handleDelete(e, job.id)}

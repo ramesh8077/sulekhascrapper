@@ -1,19 +1,53 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useEffect, useState } from "react";
 import { SulekhaLead } from "@/types";
 import { Copy, MapPin, Tag, Check } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 
 interface LeadsTableProps {
   leads: SulekhaLead[];
+  serialStart?: number;
+  selectedKeys: string[];
+  /** True only when all rows were selected via the "All" header; cleared when any row is toggled individually */
+  selectedViaAll?: boolean;
+  /** Keys manually unselected while "All" mode is active */
+  excludedKeys?: string[];
+  onToggleKey: (uniqueKey: string) => void;
+  onToggleAllVisible: () => void;
 }
 
 /**
  * [UI] High-performance table for lead data.
  */
-export function LeadsTable({ leads }: LeadsTableProps) {
+export function LeadsTable({
+  leads,
+  serialStart = 0,
+  selectedKeys,
+  selectedViaAll = false,
+  excludedKeys = [],
+  onToggleKey,
+  onToggleAllVisible,
+}: LeadsTableProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const selectAllRef = useRef<HTMLInputElement>(null);
+
+  const pageKeys = leads.map((l) => l.unique_key);
+  const isRowSelected = (uniqueKey: string) =>
+    selectedViaAll
+      ? !excludedKeys.includes(uniqueKey)
+      : selectedKeys.includes(uniqueKey);
+
+  const allVisibleSelected =
+    pageKeys.length > 0 && pageKeys.every((k) => isRowSelected(k));
+  const allCheckboxChecked = selectedViaAll && allVisibleSelected;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      // Keep the header checkbox binary only: checked or blank (no minus state)
+      selectAllRef.current.indeterminate = false;
+    }
+  }, [selectedViaAll, allVisibleSelected]);
 
   if (leads.length === 0) {
     return (
@@ -54,6 +88,21 @@ export function LeadsTable({ leads }: LeadsTableProps) {
       <table className="w-full text-left border-collapse">
         <thead className="bg-slate-50/80 border-b border-slate-200 sticky top-0 z-20 backdrop-blur-md">
           <tr>
+            <th className="px-4 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest w-14 text-center">
+              <label className="inline-flex flex-col items-center gap-1 cursor-pointer select-none">
+                <span className="text-[10px] leading-tight text-slate-400 font-semibold normal-case tracking-normal">
+                  All
+                </span>
+                <input
+                  ref={selectAllRef}
+                  type="checkbox"
+                  checked={allCheckboxChecked}
+                  onChange={onToggleAllVisible}
+                  className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  title="Select or clear all rows (current page); other pages auto-select when you visit them"
+                />
+              </label>
+            </th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest w-16">Sr No.</th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Business</th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Contact Info</th>
@@ -64,8 +113,17 @@ export function LeadsTable({ leads }: LeadsTableProps) {
         <tbody className="divide-y divide-slate-100">
           {leads.map((lead, index) => (
             <tr key={lead.unique_key} className="hover:bg-slate-50/50 transition-colors group">
+              <td className="px-4 py-4 text-center align-middle">
+                <input
+                  type="checkbox"
+                  checked={isRowSelected(lead.unique_key)}
+                  onChange={() => onToggleKey(lead.unique_key)}
+                  className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  aria-label={`Select ${lead.business}`}
+                />
+              </td>
               <td className="px-6 py-4 text-slate-500 font-medium tabular-nums">
-                {index + 1}
+                {serialStart + index + 1}
               </td>
               <td className="px-6 py-4 max-w-xs">
                 <div className="flex flex-col">
