@@ -48,7 +48,7 @@ export default function DashboardPage() {
         >
           <span className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition" />
           <Zap className="w-4 h-4 fill-white relative z-10" />
-          <span className="relative z-10">New Extraction</span>
+          <span className="relative z-10">New Campaign </span>
         </Link>
       </div>
 
@@ -66,7 +66,7 @@ export default function DashboardPage() {
 
         <div className="hover:scale-[1.02] transition-transform duration-300">
           <KpiCard
-            title="Extracted Today"
+            title="Today Campaign"
             value={stats?.leads_today?.toLocaleString()}
             icon={Target}
             color="emerald"

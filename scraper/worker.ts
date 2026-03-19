@@ -88,7 +88,8 @@ const scrapeWorker = new Worker(CONFIG.QUEUES.scrape, async (job: Job) => {
   const claimed = await claimUrl(url);
   if (!claimed) return; 
 
-  if (requestCount % 50 === 0) {
+  requestCount++;
+  if (CONFIG.SCRAPER.useTor && requestCount % 50 === 0) {
     await rotateTorCircuit();
   }
 

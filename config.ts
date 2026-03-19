@@ -47,6 +47,7 @@ export const CONFIG = {
 
   // Scraper Settings
   SCRAPER: {
+    useTor: process.env.USE_TOR === 'true',
     concurrency: 10,
     batchSize: 10, // [C5] Bulk insert size
     urlBatchSize: 1000, // [C2] Stream batch size
