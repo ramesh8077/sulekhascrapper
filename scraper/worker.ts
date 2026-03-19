@@ -12,6 +12,7 @@ import { syncToElasticsearch } from './esSync';
 import { discoverUrls } from './discovery';
 import { CONFIG } from '../config';
 import { startScraping, syncQueue, discoveryQueue, scrapeQueue } from '../lib/bullmqQueues';
+import { isJobActive } from './utils';
 console.log('--------------------------------------------------');
 console.log('🚀 [WORKER] Starting Scraping Engine v1.2');
 console.log(`📡 [WORKER] Target DB: ${CONFIG.DB.host}`);
@@ -19,16 +20,7 @@ console.log('--------------------------------------------------');
 
 let requestCount = 0;
 
-async function isLeadsLimitReached(jobId: number): Promise<boolean> {
-  const [rows]: any = await queryWithRetry(
-    'SELECT leads_collected, leads_limit FROM scraping_jobs WHERE id = ?',
-    [jobId]
-  );
-  if (rows.length > 0 && rows[0].leads_limit > 0) {
-    return rows[0].leads_collected >= rows[0].leads_limit;
-  }
-  return false;
-}
+// Helper moved to utils.ts as isJobActive
 
 // Discovery Worker — runs discovery + starts scraping in parallel
 const discoveryWorker = new Worker(CONFIG.QUEUES.discovery, async (job: Job) => {
@@ -40,7 +32,14 @@ const discoveryWorker = new Worker(CONFIG.QUEUES.discovery, async (job: Job) => 
 
     // Start scraping loop BEFORE discovery — picks up URLs as they're added
     const scrapingInterval = setInterval(async () => {
-      try { await startScraping(jobId); } catch {}
+      try { 
+        if (!await isJobActive(jobId)) {
+          console.log(`[Discovery Worker] Job ${jobId} is no longer active. Stopping interval.`);
+          clearInterval(scrapingInterval);
+          return;
+        }
+        await startScraping(jobId); 
+      } catch {}
     }, 5000);
 
     const foundCount = await discoverUrls(keyword, location_filter, leads_limit, jobId);
@@ -73,8 +72,8 @@ const scrapeWorker = new Worker(CONFIG.QUEUES.scrape, async (job: Job) => {
   const { url, jobId, category } = job.data;
   console.log(`[Job ${job.id}] Processing: ${url} (Category: ${category || 'N/A'})`);
 
-  if (jobId && await isLeadsLimitReached(jobId)) {
-    console.log(`[Job ${job.id}] Leads limit reached, skipping.`);
+  if (jobId && !await isJobActive(jobId)) {
+    console.log(`[Job ${job.id}] Job ${jobId} is no longer active (cancelled/deleted/limit reached).`);
     await markDone(url);
     return;
   }
@@ -132,10 +131,10 @@ const scrapeWorker = new Worker(CONFIG.QUEUES.scrape, async (job: Job) => {
         'UPDATE scraping_jobs SET processed_urls = processed_urls + 1, leads_collected = leads_collected + 1 WHERE id = ?',
         [jobId]
       );
-      if (await isLeadsLimitReached(jobId)) {
-        console.log(`[Job ${jobId}] 🎉 Leads limit reached! Job COMPLETED.`);
-        await queryWithRetry('UPDATE scraping_jobs SET status = ? WHERE id = ?', ['completed', jobId]);
+      if (!await isJobActive(jobId)) {
+        console.log(`[Job ${jobId}] Job is no longer active. Stopping.`);
         await flushLeads();
+        return;
       }
     }
   } else {

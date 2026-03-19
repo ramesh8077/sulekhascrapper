@@ -3,6 +3,7 @@ import { chromium } from 'playwright';
 import { addUrlsToQueue } from './urlQueue';
 import { pool } from '../lib/mysqlPool';
 import { CONFIG } from '../config';
+import { isJobActive } from './utils';
 
 const UA = {
   headers: {
@@ -132,13 +133,8 @@ async function extractProfilesFromListing(
     const maxClicks = Math.ceil(limit / 10);
 
     while (clickCount < maxClicks && allProfileUrls.size < limit) {
-      if (jobId) {
-        const [rows]: any = await pool.query(
-          'SELECT leads_collected, leads_limit FROM scraping_jobs WHERE id = ?', [jobId]
-        );
-        if (rows.length > 0 && rows[0].leads_limit > 0 && rows[0].leads_collected >= rows[0].leads_limit) {
-          break;
-        }
+      if (jobId && !await isJobActive(jobId)) {
+        break;
       }
 
       const viewMoreBtn = await page.$(
@@ -212,14 +208,9 @@ async function discoverWithApi(keyword: string, location: string, leadsLimit: nu
     for (const suggestion of suggestions) {
       if (allProfiles.size >= urlLimit) break;
 
-      if (jobId) {
-        const [rows]: any = await pool.query(
-          'SELECT leads_collected, leads_limit FROM scraping_jobs WHERE id = ?', [jobId]
-        );
-        if (rows.length > 0 && rows[0].leads_collected >= rows[0].leads_limit) {
-          console.log(`[Discovery] Global leads limit reached for job ${jobId}.`);
-          break;
-        }
+      if (jobId && !await isJobActive(jobId)) {
+        console.log(`[Discovery] Job ${jobId} is no longer active. Stopping discovery.`);
+        break;
       }
 
       const listingUrl = suggestion.url;
