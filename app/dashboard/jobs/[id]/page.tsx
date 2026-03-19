@@ -150,7 +150,7 @@ export default function JobDetailsPage({ params: paramsPromise }: { params: Prom
           </div>
 
           <div className="pt-8 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-8">
-            <div className="space-y-4">
+            {/* <div className="space-y-4">
               <h4 className="font-bold text-slate-800 flex items-center gap-2">
                 <CheckCircle2 className="w-5 h-5 text-emerald-500" />
                 Live Feed
@@ -163,9 +163,9 @@ export default function JobDetailsPage({ params: paramsPromise }: { params: Prom
                 <p className="text-emerald-400">[SAVE] MySQL batch insert successful (500 rows).</p>
                 <p className="text-indigo-300">➜ Processing next batch of 1000 URLs...</p>
               </div>
-            </div>
+            </div> */}
 
-            <div className="space-y-4">
+            {/* <div className="space-y-4">
               <h4 className="font-bold text-slate-800 flex items-center gap-2">
                 <AlertCircle className="w-5 h-5 text-amber-500" />
                 Infrastructure Health
@@ -184,10 +184,11 @@ export default function JobDetailsPage({ params: paramsPromise }: { params: Prom
                   <Badge variant="completed">Rotating</Badge>
                 </div>
               </div>
-            </div>
+            </div> */}
           </div>
         </div>
       </div>
     </div>
   );
+  
 }

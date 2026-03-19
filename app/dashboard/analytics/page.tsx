@@ -2,11 +2,11 @@
 
 import { useAnalytics } from "@/hooks/useAnalytics";
 import { CategoryBarChart } from "@/components/analytics/CategoryBarChart";
-import { LeadsLineChart } from "@/components/analytics/LeadsLineChart";
 import { PinCodeBarChart } from "@/components/analytics/PinCodeBarChart";
+import { TopCitiesPieChart } from "@/components/analytics/TopCitiesPieChart";
 import { Spinner } from "@/components/ui/Spinner";
 import { KpiCard } from "@/components/dashboard/KpiCard";
-import { MapPin, Tag, TrendingUp, BarChart } from "lucide-react";
+import { MapPin, Tag, PieChart, BarChart, Building2, TrendingUp } from "lucide-react";
 
 export default function AnalyticsPage() {
   const { data, summary, loading } = useAnalytics();
@@ -46,9 +46,9 @@ export default function AnalyticsPage() {
 
         <div className="hover:scale-[1.02] transition-transform duration-300">
           <KpiCard
-            title="Top Pin Code"
-            value={summary?.top_pin_code || "N/A"}
-            icon={MapPin}
+            title="Top City"
+            value={data?.by_city?.[0]?.name || "N/A"}
+            icon={Building2}
             color="emerald"
           />
         </div>
@@ -66,7 +66,7 @@ export default function AnalyticsPage() {
       {/* CHARTS GRID */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
 
-        {/* LINE CHART */}
+        {/* TOP CITIES PIE */}
         <div className="relative bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
 
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
@@ -74,20 +74,21 @@ export default function AnalyticsPage() {
           <div className="px-6 pt-6 pb-4">
             <h3 className="font-semibold text-slate-800 flex items-center gap-2">
               <span className="flex items-center justify-center w-9 h-9 rounded-lg bg-indigo-500/10">
-                <TrendingUp className="w-5 h-5 text-indigo-600" />
+                <PieChart className="w-5 h-5 text-indigo-600" />
               </span>
-              Extraction Trends
+              Top Cities by Leads
             </h3>
+            <p className="text-slate-500 text-sm mt-1">Dynamic share of leads by city</p>
           </div>
 
           <div className="h-80 px-6 pb-6">
-            <LeadsLineChart data={data?.leads_over_time || []} />
+            <TopCitiesPieChart data={data?.by_city || []} />
           </div>
 
           {/* Empty state */}
-          {(!data?.leads_over_time || data.leads_over_time.length === 0) && (
+          {(!data?.by_city || data.by_city.length === 0) && (
             <div className="absolute inset-0 flex items-center justify-center text-slate-400 text-sm">
-              No trend data available
+              No city data available
             </div>
           )}
         </div>

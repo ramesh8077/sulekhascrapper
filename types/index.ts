@@ -48,6 +48,7 @@ export interface AnalyticsStats {
 export interface ChartData {
   by_category: { name: string; value: number }[];
   by_pin_code: { name: string; value: number }[];
+  by_city: { name: string; value: number }[];
   leads_over_time: { date: string; count: number }[];
   total_leads: number;
 }

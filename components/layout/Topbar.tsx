@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { Bell, User, Search as SearchIcon, Menu, LogOut, Briefcase, CheckCircle2, XCircle, Loader2 } from "lucide-react";
+import { Bell, User, Menu, LogOut, Briefcase, CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { api } from "@/lib/api";
 
@@ -20,6 +20,17 @@ interface JobNotification {
   created_at: string;
 }
 
+const TOPBAR_QUOTES = [
+  { text: "Data speaks, we scrape.", accent: "scrape." },
+  { text: "Turning leads into insights.", accent: "insights." },
+  { text: "Automation meets information.", accent: "information." },
+  { text: "Scrape smart, act faster.", accent: "faster." },
+  { text: "Every pin code tells a story.", accent: "pin code" },
+  { text: "Lead the way with data.", accent: "data." },
+  { text: "Small script, big results.", accent: "big results." },
+  { text: "Data never sleeps, neither do we.", accent: "never sleeps" },
+];
+
 /**
  * [UI-TOPBAR] Modern white top bar for the dashboard.
  */
@@ -28,6 +39,8 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
   const [notifOpen, setNotifOpen] = useState(false);
   const [recentJobs, setRecentJobs] = useState<JobNotification[]>([]);
   const [notifLoading, setNotifLoading] = useState(false);
+  const [quoteIndex, setQuoteIndex] = useState(0);
+  const [quoteVisible, setQuoteVisible] = useState(true);
   const menuRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
   const logout = useAuthStore((s) => s.logout);
@@ -55,6 +68,18 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
       .finally(() => setNotifLoading(false));
   }, [notifOpen]);
 
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setQuoteVisible(false);
+      setTimeout(() => {
+        setQuoteIndex((prev) => (prev + 1) % TOPBAR_QUOTES.length);
+        setQuoteVisible(true);
+      }, 250);
+    }, 7000);
+
+    return () => clearInterval(interval);
+  }, []);
+
   const handleLogout = async () => {
     try {
       await api.post("/auth/logout");
@@ -65,6 +90,8 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
   };
 
   const displayName = user?.name || "Admin User";
+  const activeQuote = TOPBAR_QUOTES[quoteIndex];
+  const quoteParts = activeQuote.text.split(activeQuote.accent);
 
   return (
     <header className="h-16 bg-white border-b border-slate-200 px-4 md:px-8 flex items-center justify-between sticky top-0 z-30">
@@ -80,13 +107,18 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
           </button>
         )}
 
-        <div className="max-w-md w-full relative hidden sm:block">
-          <SearchIcon className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search leads, jobs, or category..."
-            className="w-full pl-10 pr-4 py-2 bg-slate-100 border-transparent rounded-lg text-sm focus:bg-white focus:border-indigo-500/30 focus:ring-0 transition-all"
-          />
+        <div className="max-w-2xl w-full hidden sm:flex items-center">
+          <div className="w-full py-2.5 px-4 rounded-xl border border-slate-200 bg-gradient-to-r from-slate-50 to-indigo-50/60 overflow-hidden">
+            <p
+              className={`text-lg md:text-xl leading-tight font-bold text-slate-700 whitespace-nowrap transition-all duration-300 ${
+                quoteVisible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-1"
+              }`}
+            >
+              {quoteParts[0]}
+              <span className="text-indigo-600 font-semibold">{activeQuote.accent}</span>
+              {quoteParts[1]}
+            </p>
+          </div>
         </div>
       </div>
 
