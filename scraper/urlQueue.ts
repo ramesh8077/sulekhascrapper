@@ -69,7 +69,7 @@ export async function loadUrlsToRedis(filepath: string): Promise<void> {
  * Adds a list of URLs to the Redis queue.
  * [C2] Batched inserts. [C3] Checks done_urls for resume capability.
  */
-export async function addUrlsToQueue(urls: string[], force: boolean = false): Promise<number> {
+export async function addUrlsToQueue(urls: string[], force: boolean = false, category?: string): Promise<number> {
   const batchSize = CONFIG.SCRAPER.urlBatchSize;
   let addedCount = 0;
   let batch: string[] = [];
@@ -85,7 +85,9 @@ export async function addUrlsToQueue(urls: string[], force: boolean = false): Pr
       await redis.del(`sulekha:claim:${url}`);
     }
 
-    batch.push(url);
+    // Store as url|category if category is provided
+    const entry = category ? `${url}|${category}` : url;
+    batch.push(entry);
 
     if (batch.length >= batchSize) {
       await redis.rpush('sulekha:url_queue', ...batch);

@@ -45,6 +45,7 @@ model ScrapingJob {
   created_at          DateTime  @default(now()) @map("created_at") @db.DateTime(0)
 
   @@index([created_at], name: "idx_created_at")
+  @@index([status], name: "idx_status")
   @@map("scraping_jobs")
 }
 

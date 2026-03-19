@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { pool } from '@/lib/mysqlPool';
+import { pool, queryWithRetry } from '@/lib/mysqlPool';
 import { discoveryQueue } from '@/lib/bullmqQueues';
 
 export async function POST(req: Request) {
@@ -11,8 +11,9 @@ export async function POST(req: Request) {
     }
 
     const leadsTarget = leads_limit || 100;
-
-    const [result]: any = await pool.query(
+    
+    // [C8] Using global queryWithRetry for remote DB stability
+    const [result]: any = await queryWithRetry(
       'INSERT INTO scraping_jobs (keyword, location_filter, total_urls_estimate, leads_limit, status) VALUES (?, ?, ?, ?, ?)',
       [keyword, location_filter, 0, leadsTarget, 'pending']
     );

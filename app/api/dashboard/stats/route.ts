@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { pool } from '@/lib/mysqlPool';
+import { pool, queryWithRetry } from '@/lib/mysqlPool';
 import { getProgress } from '@/scraper/urlQueue';
 import { scrapeQueue } from '@/lib/bullmqQueues';
 import { getQuickStats } from '@/lib/esSearch';
@@ -12,18 +12,20 @@ export async function GET() {
   try {
     const today = new Date().toISOString().slice(0, 10);
 
-    // SQL queries for small tables (jobs)
-    const [jobsTodayResult]: any = await pool.query('SELECT COUNT(*) as total FROM scraping_jobs WHERE created_at >= ?', [today + ' 00:00:00']);
-    const [activeJobsResult]: any = await pool.query('SELECT COUNT(*) as total FROM scraping_jobs WHERE status = "running"');
-
-    // Fast ES queries for large tables (leads)
-    const esStats = await getQuickStats();
-
-    // Redis progress stats
-    const progress = await getProgress();
-    
-    // BullMQ queue size
-    const queueSize = await scrapeQueue.count();
+    // Run all fetches in parallel for maximum performance
+    const [
+      [jobsTodayResult],
+      [activeJobsResult],
+      esStats,
+      progress,
+      queueSize
+    ]: any = await Promise.all([
+      queryWithRetry('SELECT COUNT(*) as total FROM scraping_jobs WHERE created_at >= ?', [today + ' 00:00:00']),
+      queryWithRetry('SELECT COUNT(*) as total FROM scraping_jobs WHERE status = "running"'),
+      getQuickStats(),
+      getProgress(),
+      scrapeQueue.count()
+    ]);
 
     const stats = {
       total_leads: esStats.total_leads,

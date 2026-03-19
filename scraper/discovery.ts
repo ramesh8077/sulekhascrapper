@@ -43,7 +43,28 @@ async function getCityId(cityName: string): Promise<{ cityId: number; citySlug: 
   return null;
 }
 
-async function getSuggestionUrls(keyword: string, citySlug: string, cityId: number): Promise<string[]> {
+/**
+ * Extracts category component from a listing URL.
+ * Example: https://www.sulekha.com/packers-and-movers/noida -> packers-and-movers
+ */
+function extractCategoryFromUrl(listingUrl: string): string | null {
+  try {
+    const url = new URL(listingUrl);
+    const pathParts = url.pathname.split('/').filter(p => p.length > 0);
+    if (pathParts.length > 0) {
+      // The first part is usually the category, but skip it if it's 'profile'
+      const cat = pathParts[0];
+      if (cat.toLowerCase() === 'profile' || cat.toLowerCase() === 'business' || cat.toLowerCase() === 'collateral') {
+        return null;
+      }
+      // Basic cleaning: replace-dashes-with-spaces and capitalize
+      return cat.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+    }
+  } catch {}
+  return null;
+}
+
+async function getSuggestionUrls(keyword: string, citySlug: string, cityId: number): Promise<{title: string, url: string}[]> {
   try {
     const { data } = await axios.get(
       `https://azsearch.sulekha.com/api/search/home-common-search-v2?cityName=${encodeURIComponent(citySlug)}&query=${encodeURIComponent(keyword)}&cityId=${cityId}&wt=json`,
@@ -51,16 +72,21 @@ async function getSuggestionUrls(keyword: string, citySlug: string, cityId: numb
     );
     if (!data.result || data.result.length === 0) return [];
 
-    const urls = data.result
-      .map((item: any) => item.url)
-      .filter((url: string) => url && url.length > 0 && url.includes('sulekha.com'));
-
-    console.log(`[Discovery] Suggestions found:`);
-    data.result.forEach((item: any) => {
-      console.log(`  - ${item.title?.[0] || 'Unknown'} → ${item.url || 'No URL'}`);
-    });
-
-    return urls;
+    const lowerKeyword = keyword.toLowerCase();
+    
+    return data.result
+      .map((item: any) => ({
+        title: item.title?.[0] || item.displayname || 'Unknown',
+        url: item.url,
+        docType: item.docType
+      }))
+      .filter((item: any) => {
+        if (!item.url || !item.url.includes('sulekha.com')) return false;
+        
+        // Filter: Priority to categories (docType 2/4) or exact keyword matches
+        const lowerTitle = item.title.toLowerCase();
+        return lowerTitle.includes(lowerKeyword) || lowerKeyword.includes(lowerTitle) || item.docType === "2" || item.docType === "4";
+      });
   } catch (err: any) {
     console.warn(`[Discovery] Search API failed: ${err.message}`);
   }
@@ -70,9 +96,10 @@ async function getSuggestionUrls(keyword: string, citySlug: string, cityId: numb
 async function extractProfilesFromListing(
   listingUrl: string,
   limit: number,
-  jobId?: number
+  browser: any, // Receive browser instance
+  jobId?: number,
+  category?: string
 ): Promise<string[]> {
-  const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
   const context = await browser.newContext({
     userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36',
     viewport: { width: 1366, height: 768 },
@@ -86,12 +113,6 @@ async function extractProfilesFromListing(
     await page.goto(listingUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForTimeout(1000);
 
-    // Extract and queue first batch immediately
-    // let links = await page.evaluate(() => {
-    //   return Array.from(document.querySelectorAll('a[href*="/profile/"]'))
-    //     .map(a => (a as HTMLAnchorElement).href);
-    // });
-
     let links = await page.evaluate(() => {
       return Array.from(document.querySelectorAll('a[href*="/profile/"], a[href*="contact-address"]'))
         .map(a => (a as HTMLAnchorElement).href)
@@ -102,12 +123,11 @@ async function extractProfilesFromListing(
 
     const firstBatch = Array.from(allProfileUrls);
     if (firstBatch.length > 0) {
-      await addUrlsToQueue(firstBatch, false);
+      await addUrlsToQueue(firstBatch, false, category);
       firstBatch.forEach(u => queuedUrls.add(u));
       console.log(`[Discovery] Queued first batch: ${firstBatch.length} profiles from ${listingUrl}`);
     }
 
-    // Click "View More" — queue new profiles after each click
     let clickCount = 0;
     const maxClicks = Math.ceil(limit / 10);
 
@@ -117,7 +137,6 @@ async function extractProfilesFromListing(
           'SELECT leads_collected, leads_limit FROM scraping_jobs WHERE id = ?', [jobId]
         );
         if (rows.length > 0 && rows[0].leads_limit > 0 && rows[0].leads_collected >= rows[0].leads_limit) {
-          console.log(`[Discovery] Leads limit reached for job ${jobId}, stopping.`);
           break;
         }
       }
@@ -130,16 +149,13 @@ async function extractProfilesFromListing(
         '[id*="viewmore"], [id*="loadmore"], [class*="viewmore"], [class*="loadmore"]'
       );
 
-      if (!viewMoreBtn) {
-        console.log(`[Discovery] No more "View More" after ${clickCount} clicks.`);
-        break;
-      }
+      if (!viewMoreBtn) break;
 
       try {
         await viewMoreBtn.scrollIntoViewIfNeeded();
         await viewMoreBtn.click();
         clickCount++;
-        await page.waitForTimeout(2000 + Math.random() * 1000);
+        await page.waitForTimeout(1000 + Math.random() * 500);
       } catch { break; }
 
       links = await page.evaluate(() => {
@@ -156,16 +172,15 @@ async function extractProfilesFromListing(
       });
 
       if (newUrls.length > 0) {
-        await addUrlsToQueue(newUrls, false);
+        await addUrlsToQueue(newUrls, false, category);
         newUrls.forEach(u => queuedUrls.add(u));
-        console.log(`[Discovery] View More ${clickCount}: queued ${newUrls.length} new profiles (total: ${allProfileUrls.size})`);
       }
     }
 
   } catch (err: any) {
     console.error(`[Discovery] Extraction failed on ${listingUrl}: ${err.message}`);
   } finally {
-    await browser.close();
+    await context.close();
   }
 
   return Array.from(allProfileUrls);
@@ -180,36 +195,48 @@ async function discoverWithApi(keyword: string, location: string, leadsLimit: nu
     return [];
   }
 
-  const suggestionUrls = await getSuggestionUrls(keyword, cityInfo.citySlug, cityInfo.cityId);
-  if (suggestionUrls.length === 0) {
-    console.warn(`[Discovery] No suggestions for "${keyword}" in "${location}"`);
+  const suggestions = await getSuggestionUrls(keyword, cityInfo.citySlug, cityInfo.cityId);
+  if (suggestions.length === 0) {
+    console.warn(`[Discovery] NO suggestions for "${keyword}" (Search results empty)`);
     return [];
   }
 
-  console.log(`[Discovery] Got ${suggestionUrls.length} listings. Need ~${urlLimit} profiles for ${leadsLimit} leads.`);
+  console.log(`[Discovery] Sabse pehle search suggestions fetch ho gayi hain (${suggestions.length}).`);
+  console.log(`[Discovery] Ab ek-ek karke suggestions select karenge (Sequential processing).`);
 
   const allProfiles: Set<string> = new Set();
+  const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
 
-  for (const listingUrl of suggestionUrls) {
-    if (allProfiles.size >= urlLimit) break;
+  try {
+    let index = 1;
+    for (const suggestion of suggestions) {
+      if (allProfiles.size >= urlLimit) break;
 
-    if (jobId) {
-      const [rows]: any = await pool.query(
-        'SELECT leads_collected, leads_limit FROM scraping_jobs WHERE id = ?', [jobId]
-      );
-      if (rows.length > 0 && rows[0].leads_collected >= rows[0].leads_limit) {
-        console.log(`[Discovery] Leads limit reached, stopping discovery.`);
-        break;
+      if (jobId) {
+        const [rows]: any = await pool.query(
+          'SELECT leads_collected, leads_limit FROM scraping_jobs WHERE id = ?', [jobId]
+        );
+        if (rows.length > 0 && rows[0].leads_collected >= rows[0].leads_limit) {
+          console.log(`[Discovery] Global leads limit reached for job ${jobId}.`);
+          break;
+        }
       }
+
+      const listingUrl = suggestion.url;
+      const listingCategory = extractCategoryFromUrl(listingUrl);
+      
+      console.log(`\n[Discovery] STEP ${index}: SELECTING SUGGESTION -> ${suggestion.title}`);
+      console.log(`[Discovery] Pahla suggest select karna hai, phir doosra... (Status: ${index}/${suggestions.length})`);
+
+      const remaining = urlLimit - allProfiles.size;
+      const profiles = await extractProfilesFromListing(listingUrl, remaining, browser, jobId, listingCategory || undefined);
+      profiles.forEach(url => allProfiles.add(url));
+
+      index++;
+      await new Promise(r => setTimeout(r, 2000));
     }
-
-    const remaining = urlLimit - allProfiles.size;
-    console.log(`[Discovery] Processing: ${listingUrl} (have ${allProfiles.size}, need ${remaining} more)`);
-
-    const profiles = await extractProfilesFromListing(listingUrl, remaining, jobId);
-    profiles.forEach(url => allProfiles.add(url));
-
-    await new Promise(r => setTimeout(r, 500));
+  } finally {
+    await browser.close();
   }
 
   return Array.from(allProfiles);
