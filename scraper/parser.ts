@@ -18,28 +18,60 @@ export interface ParsedLead {
  */
 export function parseSulekhaPage(html: string, url: string): ParsedLead | null {
   const $ = cheerio.load(html);
+  let result: ParsedLead | null = null;
   
-  // Strategy 1: JSON-LD (Highest accuracy)
-  const strategy1 = parseStrategy1($);
-  if (strategy1 && strategy1.business) return { ...strategy1, source_url: url } as any;
+  // Strategy 1: JSON-LD
+  const s1 = parseStrategy1($);
+  if (s1 && s1.business) result = { ...s1, source_url: url } as any;
 
-  // Strategy 2: CSS V1 (Main site layout)
-  const strategy2 = parseStrategy2($);
-  if (strategy2 && strategy2.business) return { ...strategy2, source_url: url } as any;
+  // Strategy 6: Contact-address page (NEW - high priority)
+  if (!result) {
+    const s6 = parseStrategy6($);
+    if (s6 && s6.business) result = { ...s6, source_url: url } as any;
+  }
 
-  // Strategy 3: CSS V2 (Alternate layout)
-  const strategy3 = parseStrategy3($);
-  if (strategy3 && strategy3.business) return { ...strategy3, source_url: url } as any;
+  // Strategy 5: Profile page layout
+  if (!result) {
+    const s5 = parseStrategy5($);
+    if (s5 && s5.business) result = { ...s5, source_url: url } as any;
+  }
+
+  // Strategy 2: CSS V1
+  if (!result) {
+    const s2 = parseStrategy2($);
+    if (s2 && s2.business) result = { ...s2, source_url: url } as any;
+  }
+
+  // Strategy 3: CSS V2
+  if (!result) {
+    const s3 = parseStrategy3($);
+    if (s3 && s3.business) result = { ...s3, source_url: url } as any;
+  }
 
   // Strategy 4: Microdata
-  const strategy4 = parseStrategy4($);
-  if (strategy4 && strategy4.business) return { ...strategy4, source_url: url } as any;
+  if (!result) {
+    const s4 = parseStrategy4($);
+    if (s4 && s4.business) result = { ...s4, source_url: url } as any;
+  }
 
-  // Strategy 5: Profile Layout (New)
-  const strategy5 = parseStrategy5($);
-  if (strategy5 && strategy5.business) return { ...strategy5, source_url: url } as any;
+  // Catch-all: If still no business name, try generic h1 or title
+  if (!result) {
+    const business = $('h1').first().text().trim() || $('title').text().split('|')[0].trim();
+    if (business && business.length > 3 && !business.includes('Sulekha')) {
+      const mobile = $('a[href^="tel:"]').first().attr('href')?.replace('tel:', '').trim();
+      const address = $('.locality, [itemprop="address"], .address').first().text().trim();
+      const category = extractCategory($);
+      const pin_code = extractPinCode(address) || extractPinCode($.text());
+      result = { business, mobile, address, category, pin_code, source_url: url } as any;
+    }
+  }
 
-  return null;
+  // Final check: if mobile is masked, treat as null so it gets skipped by validator
+  if (result && isMaskedPhone(result.mobile)) {
+    result.mobile = null;
+  }
+
+  return result;
 }
 
 /**
@@ -82,6 +114,23 @@ function extractCategory($: cheerio.CheerioAPI): string | null {
   return null;
 }
 
+/**
+ * Checks if a phone number string is masked (e.g. contains asterisks).
+ */
+function isMaskedPhone(phone: string | null): boolean {
+  if (!phone) return false;
+  return phone.includes('*') || phone.toLowerCase().includes('masked') || /\d\*+/.test(phone);
+}
+
+/**
+ * Searches for a 6-digit Indian pin code in any text string.
+ */
+function extractPinCode(text: string): string | null {
+  // Indian pin codes are 6 digits, usually starting with 1-8
+  const match = text.match(/\b[1-8]\d{5}\b/);
+  return match ? match[0] : null;
+}
+
 function parseStrategy1($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
   const ldJson = $('script[type="application/ld+json"]');
   let result: Partial<ParsedLead> | null = null;
@@ -97,7 +146,7 @@ function parseStrategy1($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
             business: item.name,
             mobile: item.telephone,
             address: typeof item.address === 'string' ? item.address : item.address?.streetAddress,
-            pin_code: item.address?.postalCode,
+            pin_code: item.address?.postalCode || extractPinCode(typeof item.address === 'string' ? item.address : (item.address?.streetAddress || '')),
             category: extractCategory($) || item.address?.addressLocality || null,
           };
           break;
@@ -115,7 +164,7 @@ function parseStrategy2($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
   const address = $('.full-address, .address-info').text().trim();
   const category = $('.category-tag, .biz-category').map((_, el) => $(el).text()).get().join(', ') || extractCategory($);
   
-  const pin_code = address.match(/\b\d{6}\b/)?.[0] || null;
+  const pin_code = extractPinCode(address) || extractPinCode($.text());
 
   return business ? { business, mobile, address, category, pin_code } : null;
 }
@@ -124,7 +173,7 @@ function parseStrategy3($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
   const business = $('title').text().split('|')[0].trim();
   const mobile = $('.contact-number').first().text().trim();
   const address = $('.loc-info').text().trim();
-  const pin_code = address.match(/\b\d{6}\b/)?.[0] || null;
+  const pin_code = extractPinCode(address) || extractPinCode($.text());
   const category = extractCategory($);
 
   return business && (mobile || address) ? { business, mobile, address, pin_code, category } : null;
@@ -134,26 +183,52 @@ function parseStrategy4($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
   const business = $('[itemprop="name"]').first().text().trim();
   const mobile = $('[itemprop="telephone"]').first().text().trim();
   const address = $('[itemprop="address"]').text().trim();
-  const pin_code = $('[itemprop="postalCode"]').text().trim() || address.match(/\b\d{6}\b/)?.[0] || null;
+  const pin_code = $('[itemprop="postalCode"]').text().trim() || extractPinCode(address) || extractPinCode($.text());
   const category = $('[itemprop="category"]').first().text().trim() || extractCategory($);
 
   return business ? { business, mobile, address, pin_code, category } : null;
 }
 
+// Strategy 5: Profile page layout
 function parseStrategy5($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
-  const business = $('h1').first().text().trim();
+  const business = $('h1.title-primary').first().text().trim()
+    || $('[business-name]').attr('business-name')?.trim();
+  
+  if (!business || business.includes('?') || business.length < 3) return null;
+
   const mobile = $('a[href^="tel:"]').first().attr('href')?.replace('tel:', '').trim();
   
-  // Find address by looking for the sibling of the div containing "Address" text
-  let address = '';
-  $('div').each((_, el) => {
-    if ($(el).text().trim() === 'Address') {
-      address = $(el).next().text().trim();
-    }
-  });
-
-  const pin_code = address.match(/\b\d{6}\b/)?.[0] || null;
+  const locality = $('.locality').first().text().trim();
+  const address = locality || '';
+  const pin_code = extractPinCode(address) || extractPinCode($.text());
   const category = extractCategory($);
 
-  return business && (mobile || address) ? { business, mobile, address, pin_code, category } : null;
+  return business ? { business, mobile, address, pin_code, category } : null;
+}
+
+// Strategy 6: Contact-address page (business-name attribute + tel links)
+function parseStrategy6($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
+  // Get business name from attribute first (most accurate)
+  let business = $('[business-name]').attr('business-name')?.trim();
+  
+  // Fallback to h1.title-primary
+  if (!business) {
+    business = $('h1.title-primary').first().text().trim();
+  }
+
+  // Skip if business name looks like a FAQ question
+  if (!business || business.includes('?') || business.includes('working hours') || business.includes('landmark') || business.length < 3) {
+    return null;
+  }
+
+  // Get first tel: link as phone
+  const mobile = $('a[href^="tel:"]').first().attr('href')?.replace('tel:', '').trim();
+
+  // Get address from locality
+  const address = $('.locality').first().text().trim()
+    || $('[itemprop="address"]').text().trim();
+  const pin_code = extractPinCode(address) || extractPinCode($.text());
+  const category = extractCategory($);
+
+  return business ? { business, mobile, address, pin_code, category } : null;
 }

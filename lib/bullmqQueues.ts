@@ -28,9 +28,13 @@ export async function startScraping(jobId?: number, category?: string) {
   console.log(`Adding ${queueLength} URLs to ${CONFIG.QUEUES.scrape} for jobId=${jobId}...`);
 
   for (let i = 0; i < queueLength; i++) {
-    const url = await redis.lpop('sulekha:url_queue');
-    if (url) {
-      await scrapeQueue.add('scrapeJob', { url, jobId, category: jobCategory }, {
+    const entry = await redis.lpop('sulekha:url_queue');
+    if (entry) {
+      // Parse url|category if present
+      const [url, entryCategory] = entry.split('|');
+      const finalCategory = entryCategory || jobCategory;
+
+      await scrapeQueue.add('scrapeJob', { url, jobId, category: finalCategory }, {
         attempts: 3,
         backoff: { type: 'exponential', delay: 30000 },
         removeOnComplete: true,

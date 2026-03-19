@@ -22,10 +22,10 @@ export function useAuth() {
       const unsub = persistApi.onFinishHydration(() => {
         if (!cancelled) setHasHydrated(true);
       });
-      // Fallback: if hydration never completes (e.g. no localStorage), unlock after delay
+      // Fallback: if hydration never completes (e.g. no localStorage), unlock after delay (reduced for performance)
       const t = setTimeout(() => {
         if (!cancelled) setHasHydrated(true);
-      }, 800);
+      }, 200);
       return () => {
         cancelled = true;
         unsub?.();

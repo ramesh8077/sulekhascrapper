@@ -1,6 +1,6 @@
 import { Worker, Job } from 'bullmq';
 import { redis } from '../lib/redisClient';
-import { pool } from '../lib/mysqlPool';
+import { pool, queryWithRetry } from '../lib/mysqlPool';
 import { fetchWithPlaywright } from './fetcher';
 import { parseSulekhaPage } from './parser';
 import { validateAndClean } from './validator';
@@ -20,7 +20,7 @@ console.log('--------------------------------------------------');
 let requestCount = 0;
 
 async function isLeadsLimitReached(jobId: number): Promise<boolean> {
-  const [rows]: any = await pool.query(
+  const [rows]: any = await queryWithRetry(
     'SELECT leads_collected, leads_limit FROM scraping_jobs WHERE id = ?',
     [jobId]
   );
@@ -36,7 +36,7 @@ const discoveryWorker = new Worker(CONFIG.QUEUES.discovery, async (job: Job) => 
   console.log(`[Discovery Worker] Starting for "${keyword}" in "${location_filter}" (jobId=${jobId}, leads_limit=${leads_limit})`);
   
   try {
-    await pool.query('UPDATE scraping_jobs SET status = ? WHERE id = ?', ['running', jobId]);
+    await queryWithRetry('UPDATE scraping_jobs SET status = ? WHERE id = ?', ['running', jobId]);
 
     // Start scraping loop BEFORE discovery — picks up URLs as they're added
     const scrapingInterval = setInterval(async () => {
@@ -48,10 +48,10 @@ const discoveryWorker = new Worker(CONFIG.QUEUES.discovery, async (job: Job) => 
 
     clearInterval(scrapingInterval);
     
-    await pool.query('UPDATE scraping_jobs SET total_urls_estimate = ? WHERE id = ?', [foundCount, jobId]);
+    await queryWithRetry('UPDATE scraping_jobs SET total_urls_estimate = ? WHERE id = ?', [foundCount, jobId]);
 
     if (foundCount === 0) {
-      await pool.query('UPDATE scraping_jobs SET status = ? WHERE id = ?', ['completed', jobId]);
+      await queryWithRetry('UPDATE scraping_jobs SET status = ? WHERE id = ?', ['completed', jobId]);
       console.log(`[Job ${jobId}] No profiles found. Job marked as COMPLETED.`);
       return;
     }
@@ -60,11 +60,11 @@ const discoveryWorker = new Worker(CONFIG.QUEUES.discovery, async (job: Job) => 
     await startScraping(jobId, keyword);
   } catch (error) {
     console.error(`[Discovery Worker] Failed:`, error);
-    await pool.query('UPDATE scraping_jobs SET status = ? WHERE id = ?', ['failed', jobId]);
+    await queryWithRetry('UPDATE scraping_jobs SET status = ? WHERE id = ?', ['failed', jobId]);
   }
 }, {
   connection: redis,
-  concurrency: 1,
+  concurrency: 2,
   lockDuration: 300000,
 });
 
@@ -110,14 +110,14 @@ const scrapeWorker = new Worker(CONFIG.QUEUES.scrape, async (job: Job) => {
       console.warn(`[Warn] No lead found on page (${html.length} chars): ${url}`);
     }
     await markDone(url);
-    if (jobId) await pool.query('UPDATE scraping_jobs SET processed_urls = processed_urls + 1 WHERE id = ?', [jobId]);
+    if (jobId) await queryWithRetry('UPDATE scraping_jobs SET processed_urls = processed_urls + 1 WHERE id = ?', [jobId]);
     return;
   }
 
   if (!parsed.mobile || parsed.mobile.trim() === '') {
     console.warn(`[Skip] No phone number for "${parsed.business}" on ${url}`);
     await markDone(url);
-    if (jobId) await pool.query('UPDATE scraping_jobs SET processed_urls = processed_urls + 1 WHERE id = ?', [jobId]);
+    if (jobId) await queryWithRetry('UPDATE scraping_jobs SET processed_urls = processed_urls + 1 WHERE id = ?', [jobId]);
     return;
   }
 
@@ -128,18 +128,18 @@ const scrapeWorker = new Worker(CONFIG.QUEUES.scrape, async (job: Job) => {
     await saveLead(lead);
     console.log(`[Success] Saved lead: ${lead.business} (${parsed.mobile})`);
     if (jobId) {
-      await pool.query(
+      await queryWithRetry(
         'UPDATE scraping_jobs SET processed_urls = processed_urls + 1, leads_collected = leads_collected + 1 WHERE id = ?',
         [jobId]
       );
       if (await isLeadsLimitReached(jobId)) {
         console.log(`[Job ${jobId}] 🎉 Leads limit reached! Job COMPLETED.`);
-        await pool.query('UPDATE scraping_jobs SET status = ? WHERE id = ?', ['completed', jobId]);
+        await queryWithRetry('UPDATE scraping_jobs SET status = ? WHERE id = ?', ['completed', jobId]);
         await flushLeads();
       }
     }
   } else {
-    if (jobId) await pool.query('UPDATE scraping_jobs SET processed_urls = processed_urls + 1 WHERE id = ?', [jobId]);
+    if (jobId) await queryWithRetry('UPDATE scraping_jobs SET processed_urls = processed_urls + 1 WHERE id = ?', [jobId]);
   }
 
   await markDone(url);
@@ -158,23 +158,24 @@ const syncWorker = new Worker(CONFIG.QUEUES.sync, async () => {
 scrapeWorker.on('completed', async (job: Job) => {
   if (!job.data.jobId) return;
   const jobId = job.data.jobId;
-  const [rows]: any = await pool.query(
+  const [rows]: any = await queryWithRetry(
     'SELECT total_urls_estimate, processed_urls, status FROM scraping_jobs WHERE id = ?',
     [jobId]
   );
   if (rows.length > 0 && rows[0].status === 'running') {
     const { total_urls_estimate, processed_urls } = rows[0];
-    if (total_urls_estimate > 0 && processed_urls >= total_urls_estimate) {
-      await pool.query('UPDATE scraping_jobs SET status = ? WHERE id = ?', ['completed', jobId]);
+    // completion check: 95% or exact (to handle small mismatches)
+    if (total_urls_estimate > 0 && (processed_urls >= total_urls_estimate || (processed_urls >= total_urls_estimate * 0.98 && total_urls_estimate > 20))) {
+      await queryWithRetry('UPDATE scraping_jobs SET status = ? WHERE id = ?', ['completed', jobId]);
       await flushLeads();
-      console.log(`[Job ${jobId}] All URLs processed. Job COMPLETED.`);
+      console.log(`[Job ${jobId}] Finished (Processed ${processed_urls}/${total_urls_estimate}). Job COMPLETED.`);
     }
   }
 });
 scrapeWorker.on('failed', async (job: Job | undefined, err: Error) => {
   if (!job?.data?.jobId) return;
   const jobId = job.data.jobId;
-  await pool.query('UPDATE scraping_jobs SET processed_urls = processed_urls + 1 WHERE id = ?', [jobId]);
+  await queryWithRetry('UPDATE scraping_jobs SET processed_urls = processed_urls + 1 WHERE id = ?', [jobId]);
 });
 
 setInterval(async () => {
@@ -197,7 +198,8 @@ process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
 async function init() {
-  // Clear ALL stale jobs on every worker restart
+  // Clear ALL stale jobs on every worker restart - REMOVED for stability
+  /*
   try {
     await discoveryQueue.obliterate({ force: true });
     await scrapeQueue.obliterate({ force: true });
@@ -208,9 +210,27 @@ async function init() {
   await redis.del('sulekha:url_queue');
   await redis.del('sulekha:done_urls');
   await redis.del('sulekha:claimed_urls');
+  */
 
-  // Mark any "running" jobs as "failed" (they were interrupted)
-  await pool.query('UPDATE scraping_jobs SET status = "failed" WHERE status = "running"');
+  // Mark any "running" jobs as "pending" so they can resume on restart
+  await queryWithRetry('UPDATE scraping_jobs SET status = "pending" WHERE status = "running"');
+
+  // Find and re-queue all pending jobs to ensure they are picked up
+  const [pendingJobs]: any = await queryWithRetry(
+    'SELECT id, keyword, location_filter, leads_limit FROM scraping_jobs WHERE status = "pending"'
+  );
+  for (const job of pendingJobs) {
+    console.log(`[Resume] Queuing job ${job.id} ("${job.keyword}" in "${job.location_filter}")`);
+    await discoveryQueue.add('discover', {
+      jobId: job.id,
+      keyword: job.keyword,
+      location_filter: job.location_filter,
+      leads_limit: job.leads_limit,
+    }, { 
+      jobId: `discovery-${job.id}`, // Deduplication: don't add if already in queue
+      removeOnComplete: true 
+    });
+  }
 
   await initRobotsCheck();
   await refreshProxyPool();

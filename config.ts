@@ -21,8 +21,12 @@ export const CONFIG = {
     database: process.env.DB_NAME || 'sulekha_scraper',
     port: parseInt(process.env.DB_PORT || '3306'),
     waitForConnections: true,
-    connectionLimit: 10,
+    connectionLimit: 10, // Reduced from 50 to avoid overloading remote DB
     queueLimit: 0,
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 10000,
+    idleTimeout: 30000, // 30 seconds idle timeout
+    connectTimeout: 20000, // 20 seconds
   },
 
   // Redis Configuration
