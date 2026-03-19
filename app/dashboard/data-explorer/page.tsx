@@ -8,7 +8,9 @@ import { ExportButton } from "@/components/data-explorer/ExportButton";
 import { Pagination } from "@/components/ui/Pagination";
 import { Spinner } from "@/components/ui/Spinner";
 import { Database, Filter } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+
+const PAGE_SIZE = 20;
 
 export default function DataExplorerPage() {
   const {
@@ -26,7 +28,52 @@ export default function DataExplorerPage() {
   } = useLeads();
 
   const [filterOpen, setFilterOpen] = useState(false);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const [selectedViaAll, setSelectedViaAll] = useState(false);
+  const [excludedKeys, setExcludedKeys] = useState<string[]>([]);
   const hasActiveFilters = !!(category?.trim() || city?.trim());
+
+  // When "All" is on and user moves to another page, auto-select all rows on that page
+  useEffect(() => {
+    if (!selectedViaAll || leads.length === 0) return;
+    const pageKeys = leads.map((l) => l.unique_key);
+    setSelectedKeys((prev) => [...new Set([...prev, ...pageKeys])]);
+  }, [selectedViaAll, leads]);
+
+  const toggleKey = useCallback((uniqueKey: string) => {
+    if (selectedViaAll) {
+      // In "all mode", single-row toggles are tracked as exclusions.
+      setExcludedKeys((prev) =>
+        prev.includes(uniqueKey)
+          ? prev.filter((k) => k !== uniqueKey)
+          : [...prev, uniqueKey]
+      );
+      return;
+    }
+    setSelectedKeys((prev) =>
+      prev.includes(uniqueKey)
+        ? prev.filter((k) => k !== uniqueKey)
+        : [...prev, uniqueKey]
+    );
+  }, [selectedViaAll]);
+
+  const toggleAllVisible = useCallback(() => {
+    const allCurrentlySelected = selectedViaAll;
+    if (allCurrentlySelected) {
+      setSelectedViaAll(false);
+      setSelectedKeys([]);
+      setExcludedKeys([]);
+      return;
+    }
+    const pageKeys = leads.map((l) => l.unique_key);
+    if (pageKeys.length === 0) return;
+    setSelectedViaAll(true);
+    setExcludedKeys([]);
+    setSelectedKeys((prev) => [...new Set([...prev, ...pageKeys])]);
+  }, [leads, selectedViaAll]);
+
+  const exportAllFromDb =
+    selectedViaAll;
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -50,7 +97,13 @@ export default function DataExplorerPage() {
         </div>
 
         <div className="flex items-center gap-3">
-          <ExportButton category={category} />
+          <ExportButton
+            selectedKeys={selectedKeys}
+            exportAllFromDb={exportAllFromDb}
+            excludedKeys={excludedKeys}
+            category={category}
+            city={city}
+          />
         </div>
       </div>
 
@@ -106,7 +159,15 @@ export default function DataExplorerPage() {
         )}
 
         {/* Table */}
-        <LeadsTable leads={leads} />
+        <LeadsTable
+          leads={leads}
+          serialStart={(page - 1) * PAGE_SIZE}
+          selectedKeys={selectedKeys}
+          selectedViaAll={selectedViaAll}
+          excludedKeys={excludedKeys}
+          onToggleKey={toggleKey}
+          onToggleAllVisible={toggleAllVisible}
+        />
 
         {/* Empty state */}
         {!loading && leads.length === 0 && (
@@ -121,7 +182,7 @@ export default function DataExplorerPage() {
           <div className="p-4 border-t border-slate-100 bg-slate-50/60 backdrop-blur flex justify-end">
             <Pagination
               current={page}
-              total={Math.ceil(total / 20)}
+              total={Math.ceil(total / PAGE_SIZE)}
               onChange={setPage}
             />
           </div>

@@ -13,6 +13,12 @@ interface PaginationProps {
  * [UI] pagination component for data explorer.
  */
 export function Pagination({ current, total, onChange }: PaginationProps) {
+  const goToPage = (page: number) => {
+    const clamped = Math.max(1, Math.min(total, page));
+    if (clamped === current) return;
+    onChange(clamped);
+  };
+
   const pages = Array.from({ length: Math.min(5, total) }, (_, i) => {
     if (total <= 5) return i + 1;
     if (current <= 3) return i + 1;
@@ -29,7 +35,15 @@ export function Pagination({ current, total, onChange }: PaginationProps) {
       <div className="flex items-center gap-1">
         <button
           disabled={current === 1}
-          onClick={() => onChange(current - 1)}
+          onClick={() => goToPage(1)}
+          className="px-2.5 h-8 rounded-lg border border-slate-200 text-[11px] font-semibold text-slate-500 hover:bg-white disabled:opacity-50 transition-all"
+        >
+          First
+        </button>
+
+        <button
+          disabled={current === 1}
+          onClick={() => goToPage(current - 1)}
           className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-white disabled:opacity-50 transition-all"
         >
           <ChevronLeft className="w-4 h-4" />
@@ -39,7 +53,7 @@ export function Pagination({ current, total, onChange }: PaginationProps) {
           {pages.map(p => (
             <button
               key={p}
-              onClick={() => onChange(p)}
+              onClick={() => goToPage(p)}
               className={cn(
                 "w-8 h-8 rounded-lg text-xs font-bold transition-all",
                 current === p 
@@ -54,10 +68,18 @@ export function Pagination({ current, total, onChange }: PaginationProps) {
 
         <button
           disabled={current === total}
-          onClick={() => onChange(current + 1)}
+          onClick={() => goToPage(current + 1)}
           className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-white disabled:opacity-50 transition-all"
         >
           <ChevronRight className="w-4 h-4" />
+        </button>
+
+        <button
+          disabled={current === total}
+          onClick={() => goToPage(total)}
+          className="px-2.5 h-8 rounded-lg border border-slate-200 text-[11px] font-semibold text-slate-500 hover:bg-white disabled:opacity-50 transition-all"
+        >
+          Last
         </button>
       </div>
     </div>
