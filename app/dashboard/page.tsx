@@ -7,7 +7,6 @@ import { api } from "@/lib/api";
 import {
   Users,
   Target,
-  Activity,
   Zap,
   ArrowRight
 } from "lucide-react";
@@ -53,11 +52,11 @@ export default function DashboardPage() {
       </div>
 
       {/* KPI SECTION */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
         <div className="hover:scale-[1.02] transition-transform duration-300">
           <KpiCard
             title="Total Leads"
-            value={stats?.total_leads?.toLocaleString()}
+            value={(stats?.total_leads ?? 0).toLocaleString()}
             icon={Users}
             color="indigo"
             trend="+12%"
@@ -66,31 +65,11 @@ export default function DashboardPage() {
 
         <div className="hover:scale-[1.02] transition-transform duration-300">
           <KpiCard
-            title="Today Campaign"
-            value={stats?.leads_today?.toLocaleString()}
+            title="Today Campaign Leads"
+            value={(stats?.leads_today ?? 0).toLocaleString()}
             icon={Target}
             color="emerald"
             trend="+5%"
-          />
-        </div>
-
-        <div className="hover:scale-[1.02] transition-transform duration-300">
-          <KpiCard
-            title="Success Rate"
-            value={`${stats?.success_rate?.toFixed(1)}%`}
-            icon={Zap}
-            color="amber"
-            trend="Stable"
-          />
-        </div>
-
-        <div className="hover:scale-[1.02] transition-transform duration-300">
-          <KpiCard
-            title="Queue Status"
-            value={stats?.queue_size?.toLocaleString()}
-            icon={Activity}
-            color="rose"
-            trend="Active"
           />
         </div>
       </div>
