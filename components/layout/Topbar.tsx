@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { Bell, User, Menu, LogOut, Briefcase, CheckCircle2, XCircle, Loader2 } from "lucide-react";
+import { Bell, User, Menu, LogOut, Briefcase, CheckCircle2, XCircle, Loader2, ChevronDown } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { api } from "@/lib/api";
 
@@ -83,9 +83,11 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
   const handleLogout = async () => {
     try {
       await api.post("/auth/logout");
-      logout();
-      window.location.href = "/login";
-    } catch (e) {}
+    } catch (e) {
+      console.warn("Logout API failed, proceeding with local sign out.");
+    }
+    logout();
+    window.location.assign("/login");
     setOpen(false);
   };
 
@@ -202,31 +204,40 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
           )}
         </div>
 
-        <div className="relative pl-4 border-l border-slate-200" ref={menuRef}>
+        <div className="relative pl-4 border-l border-slate-200 sm:min-w-[220px]" ref={menuRef}>
           <button
             type="button"
             onClick={() => setOpen((o) => !o)}
-            className="flex items-center gap-3 hover:opacity-90 transition-opacity rounded-lg"
+            className={`group flex w-full items-center justify-end gap-3 rounded-xl border px-3 py-1.5 transition-all ${
+              open
+                ? "border-indigo-200 bg-indigo-50/60 shadow-sm"
+                : "border-transparent hover:border-slate-200 hover:bg-slate-50"
+            }`}
             aria-expanded={open}
             aria-haspopup="true"
           >
             <div className="text-right hidden sm:block">
-              <p className="text-sm font-semibold text-slate-900">{displayName}</p>
-              <p className="text-xs text-slate-500 capitalize">{user?.role || "Administrator"}</p>
+              <p className="text-sm font-semibold text-slate-900 truncate max-w-[140px]">{displayName}</p>
+              <p className="text-[11px] text-slate-500 capitalize">{user?.role || "Administrator"}</p>
             </div>
-            <div className="w-9 h-9 bg-slate-100 rounded-full flex items-center justify-center border border-slate-200 overflow-hidden shrink-0">
-              <User className="w-5 h-5 text-slate-400" />
+            <div className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden shrink-0 border border-indigo-200 bg-gradient-to-br from-indigo-100 via-violet-100 to-cyan-100 shadow-sm">
+              <User className="w-5 h-5 text-indigo-600" />
             </div>
+            <ChevronDown
+              className={`hidden sm:block w-4 h-4 text-slate-400 transition-transform ${
+                open ? "rotate-180 text-indigo-500" : "group-hover:text-slate-600"
+              }`}
+            />
           </button>
 
           {open && (
             <div
-              className="absolute right-0 top-full mt-2 w-56 bg-white rounded-xl border border-slate-200 shadow-lg py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-200"
+              className="absolute right-0 top-full mt-2 w-64 bg-white rounded-2xl border border-slate-200 shadow-xl py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-200"
               role="menu"
             >
               <div className="px-4 py-3 border-b border-slate-100">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-indigo-100 rounded-full flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 border border-indigo-200 bg-gradient-to-br from-indigo-100 via-violet-100 to-cyan-100">
                     <User className="w-5 h-5 text-indigo-600" />
                   </div>
                   <div className="min-w-0">
