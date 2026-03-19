@@ -4,8 +4,19 @@ import { CONFIG } from '../config';
 /**
  * Creates and exports a MySQL connection pool using mysql2/promise.
  * Configuration is pulled from central CONFIG.
+ * Uses globalThis caching to prevent connection leaks in Next.js development.
  */
-export const pool = mysql.createPool(CONFIG.DB);
+const poolSingleton = () => {
+  return mysql.createPool(CONFIG.DB);
+};
+
+declare global {
+  var mysqlPool: undefined | ReturnType<typeof poolSingleton>;
+}
+
+export const pool = globalThis.mysqlPool ?? poolSingleton();
+
+if (process.env.NODE_ENV !== 'production') globalThis.mysqlPool = pool;
 
 /**
  * Test the pool connection.
