@@ -20,9 +20,17 @@ export function parseSulekhaPage(html: string, url: string): ParsedLead | null {
   const $ = cheerio.load(html);
   let result: ParsedLead | null = null;
   
-  // Strategy 1: JSON-LD
-  const s1 = parseStrategy1($);
-  if (s1 && s1.business) result = { ...s1, source_url: url } as any;
+  // Strategy 1: JSON-LD (Most reliable)
+  if (!result) {
+    const s1 = parseStrategy1($);
+    if (s1 && s1.business && s1.address) result = { ...s1, source_url: url } as any;
+  }
+
+  // Strategy 7: New Premium UI (high priority fallback)
+  if (!result) {
+    const s7 = parseStrategy7($);
+    if (s7 && s7.business && s7.address) result = { ...s7, source_url: url } as any;
+  }
 
   // Strategy 6: Contact-address page (NEW - high priority)
   if (!result) {
@@ -61,7 +69,7 @@ export function parseSulekhaPage(html: string, url: string): ParsedLead | null {
       const mobile = $('a[href^="tel:"]').first().attr('href')?.replace('tel:', '').trim();
       const address = $('.locality, [itemprop="address"], .address').first().text().trim();
       const category = extractCategory($);
-      const pin_code = extractPinCode(address) || extractPinCode($.text());
+      const pin_code = extractPinCode(address) || extractPinCode($.text()) || '0';
       result = { business, mobile, address, category, pin_code, source_url: url } as any;
     }
   }
@@ -126,9 +134,19 @@ function isMaskedPhone(phone: string | null): boolean {
  * Searches for a 6-digit Indian pin code in any text string.
  */
 function extractPinCode(text: string): string | null {
+  if (!text) return null;
   // Indian pin codes are 6 digits, usually starting with 1-8
-  const match = text.match(/\b[1-8]\d{5}\b/);
-  return match ? match[0] : null;
+  // We use a lookbehind to ensure we don't pick up CSS hex codes like #666667
+  // Node 18+ (tested in environment) supports lookbehind.
+  // We also check for '333333' or '000000' and skip them.
+  const regex = /(?<![#a-zA-Z0-9])\b[1-8]\d{5}\b/g;
+  const matches = text.match(regex);
+  if (!matches) return null;
+  
+  for (const m of matches) {
+    if (m !== '333333' && m !== '000000') return m;
+  }
+  return matches[matches.length - 1]; // Often the one in the address footer is more accurate
 }
 
 function parseStrategy1($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
@@ -227,6 +245,45 @@ function parseStrategy6($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
   // Get address from locality
   const address = $('.locality').first().text().trim()
     || $('[itemprop="address"]').text().trim();
+  const pin_code = extractPinCode(address) || extractPinCode($.text());
+  const category = extractCategory($);
+
+  return business ? { business, mobile, address, pin_code, category } : null;
+}
+// Strategy 7: New Premium UI (targeting text-white address and map-pin icon)
+function parseStrategy7($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
+  const business = $('h1.title-primary').first().text().trim() || $('h1').first().text().trim();
+  const mobile = $('a[href^="tel:"]').first().attr('href')?.replace('tel:', '').trim();
+  
+  // Target the specific "Address" container seen in the screenshot
+  let address = '';
+  
+  // Try finding header by text "Address"
+  const addressHeaders = $('div, span, h2, h3').filter((_, el) => {
+    const t = $(el).text().trim().toLowerCase();
+    return t === 'address' || t === 'contact address';
+  });
+
+  if (addressHeaders.length > 0) {
+    address = addressHeaders.first().next().text().trim();
+  }
+  
+  // Fallback: look for text next to the map-pin icon
+  if (!address) {
+    const mapPin = $('.lucide-map-pin, .icon-map-pin').first();
+    if (mapPin.length > 0) {
+      address = mapPin.closest('div').text().trim();
+      if (!address || address.length < 5) {
+        address = mapPin.parent().text().trim();
+      }
+    }
+  }
+
+  // Final fallback: any div with text-white near the top/middle
+  if (!address) {
+    address = $('.text-white').filter((_, el) => $(el).text().length > 10 && $(el).text().includes(',')).first().text().trim();
+  }
+
   const pin_code = extractPinCode(address) || extractPinCode($.text());
   const category = extractCategory($);
 

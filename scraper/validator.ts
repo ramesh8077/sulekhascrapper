@@ -110,7 +110,7 @@ export function validateAndClean(raw: ParsedLead, jobId: number, defaultCategory
   return {
     business: raw.business.slice(0, 500),
     mobile: cleanMobile,
-    pin_code: cleanPin || null,
+    pin_code: cleanPin || '0',
     address: raw.address ? raw.address.slice(0, 1000) : null,
     category: finalCategory.slice(0, 300),
     source_url: raw.source_url || '',
