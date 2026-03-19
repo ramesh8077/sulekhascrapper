@@ -37,9 +37,11 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
   const handleLogout = async () => {
     try {
       await api.post("/auth/logout");
-      logout();
-      window.location.href = "/login";
-    } catch (e) {}
+    } catch (e) {
+      console.warn("Logout API failed, proceeding with local sign out.");
+    }
+    logout();
+    window.location.assign("/login");
     onClose?.();
   };
 

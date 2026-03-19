@@ -84,13 +84,14 @@ export async function searchLeads(
       const isLikelyMobile = digitsOnly.length >= 7;
 
       if (isLikelyMobile) {
-        // Exact/starts-with mobile matching avoids broad fuzzy results.
-        sql += ' AND (mobile = ? OR mobile LIKE ?)';
-        params.push(digitsOnly, `${digitsOnly}%`);
+        // Numeric queries should still match across all searchable columns.
+        sql += ' AND (mobile = ? OR mobile LIKE ? OR business LIKE ? OR category LIKE ? OR address LIKE ? OR pin_code LIKE ? OR source_url LIKE ?)';
+        const likeQ = `%${q}%`;
+        params.push(digitsOnly, `${digitsOnly}%`, likeQ, likeQ, likeQ, likeQ, likeQ);
       } else {
-        // Prioritize business-name search for textual queries.
-        sql += ' AND business LIKE ?';
-        params.push(`%${q}%`);
+        const likeQ = `%${q}%`;
+        sql += ' AND (business LIKE ? OR category LIKE ? OR address LIKE ? OR mobile LIKE ? OR pin_code LIKE ? OR source_url LIKE ?)';
+        params.push(likeQ, likeQ, likeQ, likeQ, likeQ, likeQ);
       }
     }
     if (category) {
@@ -131,6 +132,11 @@ export async function searchLeads(
             should: [
               { term: { mobile: digitsOnly } },
               { prefix: { mobile: digitsOnly } },
+              { wildcard: { 'business.raw': { value: `*${q.toLowerCase()}*`, case_insensitive: true } } },
+              { wildcard: { 'category.raw': { value: `*${q.toLowerCase()}*`, case_insensitive: true } } },
+              { wildcard: { 'address.raw': { value: `*${q.toLowerCase()}*`, case_insensitive: true } } },
+              { wildcard: { pin_code: { value: `*${digitsOnly}*`, case_insensitive: true } } },
+              { wildcard: { source_url: { value: `*${q.toLowerCase()}*`, case_insensitive: true } } },
             ],
             minimum_should_match: 1,
           },
@@ -140,8 +146,17 @@ export async function searchLeads(
           bool: {
             should: [
               { match_phrase: { business: { query: q, boost: 6 } } },
+              { match_phrase: { category: { query: q, boost: 4 } } },
+              { match_phrase: { address: { query: q, boost: 4 } } },
               { match: { business: { query: q, operator: 'and', boost: 3 } } },
+              { match: { category: { query: q, operator: 'and', boost: 2 } } },
+              { match: { address: { query: q, operator: 'and', boost: 2 } } },
+              { wildcard: { mobile: { value: `*${q}*`, case_insensitive: true } } },
+              { wildcard: { pin_code: { value: `*${q}*`, case_insensitive: true } } },
+              { wildcard: { source_url: { value: `*${q.toLowerCase()}*`, case_insensitive: true } } },
               { wildcard: { 'business.raw': { value: `*${q.toLowerCase()}*`, case_insensitive: true } } },
+              { wildcard: { 'category.raw': { value: `*${q.toLowerCase()}*`, case_insensitive: true } } },
+              { wildcard: { 'address.raw': { value: `*${q.toLowerCase()}*`, case_insensitive: true } } },
             ],
             minimum_should_match: 1,
           },

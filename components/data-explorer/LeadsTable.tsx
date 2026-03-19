@@ -162,11 +162,11 @@ export function LeadsTable({
                 <div className="flex items-center gap-2 max-w-xs overflow-hidden">
                   <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
                   <span className="text-xs text-slate-600 line-clamp-1">{lead.address || 'N/A'}</span>
-                  {lead.pin_code && (
+                  {/* {lead.pin_code && (
                     <Badge variant="pending" className="bg-slate-100 border-none px-1.5 py-0">
                       {lead.pin_code}
                     </Badge>
-                  )}
+                  )} */}
                 </div>
               </td>
               <td className="px-6 py-4">
