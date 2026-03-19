@@ -7,6 +7,8 @@ import { CONFIG } from '../config';
 export const redis = new Redis({
   host: CONFIG.REDIS.host,
   port: CONFIG.REDIS.port,
+  username: CONFIG.REDIS.username,
+  password: CONFIG.REDIS.password,
   maxRetriesPerRequest: null,
   retryStrategy(times) {
     const delay = Math.min(times * 50, 2000);
