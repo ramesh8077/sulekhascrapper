@@ -61,13 +61,32 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { name, email, password } = await req.json();
+    const { name, email, password, currentPassword, newPassword } = await req.json();
+    const requestedNewPassword = newPassword || password;
     const updateData: any = {};
 
     if (name) updateData.name = name;
     if (email) updateData.email = email;
-    if (password) {
-      updateData.password = await bcrypt.hash(password, 10);
+    if (requestedNewPassword) {
+      if (!currentPassword) {
+        return NextResponse.json({ error: 'Current password is required' }, { status: 400 });
+      }
+
+      const existingUser = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { password: true },
+      });
+
+      if (!existingUser) {
+        return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      }
+
+      const isCurrentPasswordValid = await bcrypt.compare(currentPassword, existingUser.password);
+      if (!isCurrentPasswordValid) {
+        return NextResponse.json({ error: 'Current password is incorrect' }, { status: 400 });
+      }
+
+      updateData.password = await bcrypt.hash(requestedNewPassword, 10);
     }
 
     if (Object.keys(updateData).length === 0) {
@@ -87,5 +106,36 @@ export async function PATCH(req: Request) {
   } catch (error) {
     console.error('Profile update error:', error);
     return NextResponse.json({ error: 'Server error during profile update' }, { status: 500 });
+  }
+}
+
+/**
+ * [API-P] DELETE /api/user/profile
+ * Delete current user account.
+ */
+export async function DELETE(req: Request) {
+  try {
+    const userId = await getUserId(req);
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    await prisma.user.delete({
+      where: { id: userId },
+    });
+
+    const response = NextResponse.json({ message: 'Account deleted successfully' });
+    response.cookies.set('token', '', {
+      path: '/',
+      maxAge: 0,
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+    });
+
+    return response;
+  } catch (error) {
+    console.error('Profile delete error:', error);
+    return NextResponse.json({ error: 'Server error during account deletion' }, { status: 500 });
   }
 }

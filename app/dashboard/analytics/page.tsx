@@ -81,7 +81,7 @@ export default function AnalyticsPage() {
             <p className="text-slate-500 text-sm mt-1">Dynamic share of leads by city</p>
           </div>
 
-          <div className="h-80 px-6 pb-6">
+          <div className="h-80 pl-6 pr-14 pb-6">
             <TopCitiesPieChart data={data?.by_city || []} />
           </div>
 

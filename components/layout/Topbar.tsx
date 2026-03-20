@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { Bell, User, Menu, LogOut, Briefcase, CheckCircle2, XCircle, Loader2, ChevronDown } from "lucide-react";
+import { Bell, User, Menu, LogOut, Briefcase, CheckCircle2, XCircle, Loader2, ChevronDown, Settings } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { api } from "@/lib/api";
 
@@ -41,6 +41,7 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
   const [notifLoading, setNotifLoading] = useState(false);
   const [quoteIndex, setQuoteIndex] = useState(0);
   const [quoteVisible, setQuoteVisible] = useState(true);
+  const [profileImage, setProfileImage] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
   const logout = useAuthStore((s) => s.logout);
@@ -78,6 +79,21 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
     }, 7000);
 
     return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    const syncProfileImage = () => {
+      const image = window.localStorage.getItem("profile-image-data");
+      setProfileImage(image);
+    };
+
+    syncProfileImage();
+    window.addEventListener("storage", syncProfileImage);
+    window.addEventListener("focus", syncProfileImage);
+    return () => {
+      window.removeEventListener("storage", syncProfileImage);
+      window.removeEventListener("focus", syncProfileImage);
+    };
   }, []);
 
   const handleLogout = async () => {
@@ -221,7 +237,11 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
               <p className="text-[11px] text-slate-500 capitalize">{user?.role || "Administrator"}</p>
             </div>
             <div className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden shrink-0 border border-indigo-200 bg-gradient-to-br from-indigo-100 via-violet-100 to-cyan-100 shadow-sm">
-              <User className="w-5 h-5 text-indigo-600" />
+              {profileImage ? (
+                <img src={profileImage} alt="Profile" className="w-full h-full object-cover" />
+              ) : (
+                <User className="w-5 h-5 text-indigo-600" />
+              )}
             </div>
             <ChevronDown
               className={`hidden sm:block w-4 h-4 text-slate-400 transition-transform ${
@@ -238,7 +258,11 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
               <div className="px-4 py-3 border-b border-slate-100">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 border border-indigo-200 bg-gradient-to-br from-indigo-100 via-violet-100 to-cyan-100">
-                    <User className="w-5 h-5 text-indigo-600" />
+                    {profileImage ? (
+                      <img src={profileImage} alt="Profile" className="w-full h-full object-cover rounded-full" />
+                    ) : (
+                      <User className="w-5 h-5 text-indigo-600" />
+                    )}
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-slate-900 truncate">{displayName}</p>
@@ -246,6 +270,15 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
                   </div>
                 </div>
               </div>
+              <Link
+                href="/dashboard/settings"
+                className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+              >
+                <Settings className="w-4 h-4 shrink-0" />
+                Account Settings
+              </Link>
               <button
                 type="button"
                 onClick={handleLogout}

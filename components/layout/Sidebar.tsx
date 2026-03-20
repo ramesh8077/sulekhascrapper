@@ -9,6 +9,7 @@ import {
   Shield,
   LogOut,
   Database,
+  Settings,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,7 @@ const navItems = [
   { name: "Data Explorer", href: "/dashboard/data-explorer", icon: Database },
   { name: "Analytics", href: "/dashboard/analytics", icon: BarChart3 },
   { name: "Scraping Jobs", href: "/dashboard/jobs", icon: Briefcase },
+  { name: "Settings", href: "/dashboard/settings", icon: Settings },
 ];
 
 interface SidebarProps {

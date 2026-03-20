@@ -43,6 +43,7 @@ export interface AnalyticsStats {
   queue_size: number;
   leads_today: number;
   active_jobs: number;
+  completed_jobs: number;
 }
 
 export interface ChartData {
