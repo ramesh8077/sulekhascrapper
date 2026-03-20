@@ -20,6 +20,7 @@ export default function JobsPage() {
   const [openCampaignModal, setOpenCampaignModal] = useState(false);
   const [creatingCampaign, setCreatingCampaign] = useState(false);
   const [campaignForm, setCampaignForm] = useState({
+    campaign_name: "",
     keyword: "",
     location_filter: "",
     leads_limit: 100,
@@ -197,7 +198,7 @@ export default function JobsPage() {
                     Start New Campaign
                   </h3>
                   <p className="text-sm text-slate-500 mt-1">
-                    Set category, city and leads limit to begin extraction.
+                    Set campaign name, category, city and leads limit to begin extraction.
                   </p>
                 </div>
                 <button
@@ -210,6 +211,24 @@ export default function JobsPage() {
               </div>
 
               <form onSubmit={handleCreateCampaign} className="p-6 space-y-5">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                    Campaign Name
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Enter Campaign Name (Optional)"
+                    className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-lg bg-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors"
+                    value={campaignForm.campaign_name}
+                    onChange={(e) =>
+                      setCampaignForm({
+                        ...campaignForm,
+                        campaign_name: e.target.value,
+                      })
+                    }
+                  />
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">

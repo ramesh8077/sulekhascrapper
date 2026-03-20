@@ -60,7 +60,9 @@ export function RecentJobsTable({ jobs, onDelete }: RecentJobsTableProps) {
               </td>
               <td className="px-6 py-4">
                 <div className="flex flex-col">
-                  <span className="font-semibold text-slate-900">{job.keyword || 'Bulk Extraction'}</span>
+                  <span className="font-semibold text-slate-900">
+                    {job.campaign_name || job.keyword || 'Bulk Extraction'}
+                  </span>
                   <span className="text-xs text-slate-400 mt-1 flex items-center gap-1">
                     Created {new Date(job.created_at).toLocaleString()}
                   </span>

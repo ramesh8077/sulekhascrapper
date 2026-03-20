@@ -20,6 +20,7 @@ export interface SulekhaLead {
 
 export interface ScrapeJob {
   id: number;
+  campaign_name?: string;
   keyword?: string;
   location_filter?: string;
   total_urls_estimate: number;

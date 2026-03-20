@@ -27,17 +27,18 @@ export function AiAssistantCard() {
   const [searchingSuggestions, setSearchingSuggestions] = useState(false);
   const [liveSuggestions, setLiveSuggestions] = useState<string[]>([]);
   const [quickOptions, setQuickOptions] = useState<string[]>(DEFAULT_OPTIONS);
+  const [context, setContext] = useState<any>({});
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: "welcome",
       role: "assistant",
-      text: "How may I help you? I can answer from your stored lead tables.",
+      text: "Hi! How can I help you? Ask me anything about this project — leads, jobs, scraping, or architecture!",
     },
   ]);
 
   const canSend = useMemo(
-    () => input.trim().length > 0 && isInputFromSuggestion && !loading,
-    [input, isInputFromSuggestion, loading]
+    () => input.trim().length > 0 && !loading,
+    [input, loading]
   );
   const filteredTypeahead = useMemo(() => {
     if (!input.trim()) return [];
@@ -88,10 +89,12 @@ export function AiAssistantCard() {
     setIsInputFromSuggestion(false);
     setLoading(true);
     try {
-      const resp = await api.post("/assistant", { message: clean });
+      const resp = await api.post("/assistant", { message: clean, context });
       const answer = String(resp?.data?.answer ?? "I do not have an answer yet.");
       const nextOptions = Array.isArray(resp?.data?.suggestions) ? resp.data.suggestions : DEFAULT_OPTIONS;
+      const nextContext = resp?.data?.context ?? {};
       setQuickOptions(nextOptions.slice(0, 5));
+      setContext(nextContext);
       pushMessage("assistant", answer);
     } catch (_) {
       pushMessage("assistant", "I could not process your request right now. Please try again.");
@@ -102,10 +105,6 @@ export function AiAssistantCard() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!isInputFromSuggestion) {
-      pushMessage("assistant", "Please select one suggestion from the list before sending.");
-      return;
-    }
     await askAssistant(input);
   };
 
@@ -118,9 +117,9 @@ export function AiAssistantCard() {
           <span className="p-1.5 rounded-lg bg-indigo-100 animate-pulse">
             <Bot className="w-4 h-4 text-indigo-600" />
           </span>
-          AI Table Assistant
+          AI Assistant
         </h2>
-        <p className="text-sm text-slate-500 mt-1">Ask about leads, cities, categories, phone coverage, and filtered lead lists.</p>
+        <p className="text-sm text-slate-500 mt-1">Ask anything about leads, jobs, scraping, or how the system works.</p>
       </div>
 
       <div className="p-5 space-y-4">
@@ -181,7 +180,7 @@ export function AiAssistantCard() {
                 setInput(e.target.value);
                 setIsInputFromSuggestion(false);
               }}
-              placeholder="Type and select a suggestion..."
+              placeholder="Ask me anything about this project..."
               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition"
             />
 
