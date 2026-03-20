@@ -53,7 +53,7 @@ export function KpiCard({ title, value, icon: Icon, color, trend, description }:
             {value}
           </h3>
 
-          {trend && (
+          {/* {trend && (
             <div className="flex items-center gap-2 mt-3">
               <span
                 className={cn(
@@ -70,7 +70,7 @@ export function KpiCard({ title, value, icon: Icon, color, trend, description }:
                 vs last month
               </span>
             </div>
-          )}
+          )} */}
 
           {description && (
             <p className="text-xs text-slate-400 mt-2">

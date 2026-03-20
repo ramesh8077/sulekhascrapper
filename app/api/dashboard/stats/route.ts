@@ -16,12 +16,14 @@ export async function GET() {
     const [
       [jobsTodayResult],
       [activeJobsResult],
+      [completedJobsResult],
       esStats,
       progress,
       queueSize
     ]: any = await Promise.all([
       queryWithRetry('SELECT COUNT(*) as total FROM scraping_jobs WHERE created_at >= ?', [today + ' 00:00:00']),
       queryWithRetry('SELECT COUNT(*) as total FROM scraping_jobs WHERE status = "running"'),
+      queryWithRetry('SELECT COUNT(*) as total FROM scraping_jobs WHERE status = "completed"'),
       getQuickStats(),
       getProgress(),
       scrapeQueue.count()
@@ -32,6 +34,7 @@ export async function GET() {
       jobs_today: jobsTodayResult[0].total,
       leads_today: esStats.leads_today,
       active_jobs: activeJobsResult[0].total,
+      completed_jobs: completedJobsResult[0].total,
       success_rate: progress.total > 0 ? (progress.done / progress.total) * 100 : 0,
       queue_size: queueSize,
     };
