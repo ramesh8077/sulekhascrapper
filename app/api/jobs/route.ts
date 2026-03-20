@@ -13,7 +13,17 @@ export async function GET(req: Request) {
     const offset = (page - 1) * size;
 
     const [rows]: [any[], any] = await pool.query(
-      'SELECT * FROM scraping_jobs ORDER BY created_at DESC LIMIT ? OFFSET ?',
+      `SELECT
+        j.*,
+        COALESCE(l.leads_count, 0) AS leads_collected
+      FROM scraping_jobs j
+      LEFT JOIN (
+        SELECT job_id, COUNT(*) AS leads_count
+        FROM sulekha_leads
+        GROUP BY job_id
+      ) l ON l.job_id = j.id
+      ORDER BY j.created_at DESC
+      LIMIT ? OFFSET ?`,
       [size, offset]
     );
 
