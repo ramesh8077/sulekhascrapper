@@ -10,6 +10,9 @@ export interface ParsedLead {
   address: string | null;
   pin_code: string | null;
   category: string | null;
+  rating?: string | null;
+  reviews_count?: number | null;
+  is_verified?: boolean;
   source_url: string | null;
 }
 
@@ -70,13 +73,24 @@ export function parseSulekhaPage(html: string, url: string): ParsedLead | null {
       const address = $('.locality, [itemprop="address"], .address').first().text().trim();
       const category = extractCategory($);
       const pin_code = extractPinCode(address) || extractPinCode($.text()) || '0';
-      result = { business, mobile, address, category, pin_code, source_url: url } as any;
+      
+      const rating = $('[itemprop="ratingValue"], .rating-value, .biz-rating').first().text().trim() || null;
+      const reviews_text = $('[itemprop="reviewCount"], .review-count, .reviews').first().text().trim();
+      const reviews_count = parseInt(reviews_text.replace(/\D/g, '') || '0', 10) || null;
+
+      result = { business, mobile, address, category, pin_code, rating, reviews_count, source_url: url } as any;
     }
   }
 
   // Final check: if mobile is masked, treat as null so it gets skipped by validator
   if (result && isMaskedPhone(result.mobile)) {
     result.mobile = null;
+  }
+
+  // FINAL ENHANCEMENT: Extract is_verified and source_url if we have a result
+  if (result) {
+    result.source_url = url;
+    result.is_verified = isVerified($);
   }
 
   return result;
@@ -156,24 +170,125 @@ function parseStrategy1($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
   ldJson.each((_, el) => {
     try {
       const data = JSON.parse($(el).html() || '{}');
-      const items = Array.isArray(data) ? data : [data];
       
-      for (const item of items) {
-        if (item['@type'] === 'LocalBusiness' || item['@type'] === 'Organization') {
-          result = {
-            business: item.name,
-            mobile: item.telephone,
-            address: typeof item.address === 'string' ? item.address : item.address?.streetAddress,
-            pin_code: item.address?.postalCode || extractPinCode(typeof item.address === 'string' ? item.address : (item.address?.streetAddress || '')),
-            category: extractCategory($) || item.address?.addressLocality || null,
-          };
-          break;
+      // Collect ALL LocalBusiness and Organization entries
+      const candidates: any[] = [];
+      const collectBusinessEntities = (obj: any): void => {
+        if (!obj || typeof obj !== 'object') return;
+        
+        if ((obj['@type'] === 'LocalBusiness' || obj['@type'] === 'Organization') && obj.name) {
+          candidates.push(obj);
         }
+        
+        if (Array.isArray(obj)) {
+          for (const item of obj) collectBusinessEntities(item);
+        } else if (obj['@graph'] && Array.isArray(obj['@graph'])) {
+          collectBusinessEntities(obj['@graph']);
+        } else {
+          for (const key in obj) {
+            if (typeof obj[key] === 'object') collectBusinessEntities(obj[key]);
+          }
+        }
+      };
+
+      collectBusinessEntities(data);
+
+      // Prioritize: LocalBusiness with aggregateRating > LocalBusiness > Organization with aggregateRating > Organization
+      const businessObj = 
+        candidates.find(c => c['@type'] === 'LocalBusiness' && c.aggregateRating) ||
+        candidates.find(c => c['@type'] === 'LocalBusiness') ||
+        candidates.find(c => c['@type'] === 'Organization' && c.aggregateRating) ||
+        candidates.find(c => c['@type'] === 'Organization' && c.telephone) ||
+        null;
+
+      if (businessObj) {
+        const rating = businessObj.aggregateRating?.ratingValue ?? null;
+        const reviews_count = parseInt(String(businessObj.aggregateRating?.reviewCount || '0'), 10) || null;
+        
+        result = {
+          business: businessObj.name,
+          mobile: businessObj.telephone,
+          address: typeof businessObj.address === 'string' ? businessObj.address : businessObj.address?.streetAddress,
+          pin_code: businessObj.address?.postalCode || extractPinCode(typeof businessObj.address === 'string' ? businessObj.address : (businessObj.address?.streetAddress || '')),
+          category: extractCategory($) || businessObj.address?.addressLocality || null,
+          rating: rating != null ? String(rating) : null,
+          reviews_count,
+        };
       }
-    } catch (e) {}
+    } catch (e) {
+      console.warn('[Parser] Strategy 1 error:', (e as Error).message);
+    }
   });
 
   return result;
+}
+
+/**
+ * Helper to extract rating from various fallback sources.
+ */
+function extractRating($: cheerio.CheerioAPI): string | null {
+  const selectors = [
+    '[itemprop="ratingValue"]',
+    '.rating-value',
+    '.biz-rating',
+    '.rating-star-icon + span',
+    '.text-2xl.font-bold',
+    '.font-bold.text-white.text-2xl' // For premium profiles
+  ];
+  
+  for (const s of selectors) {
+    const rating = $(s).first().text().trim();
+    if (rating && /^\d(\.\d)?$/.test(rating)) return rating;
+  }
+
+  // Fallback: look for generic rating pattern in text
+  const bodyText = $.text();
+  const match = bodyText.match(/(\d\.\d)\/\s*5\s*ratings/i);
+  if (match) return match[1];
+
+  return null;
+}
+
+/**
+ * Helper to extract reviews count from various fallback sources.
+ */
+function extractReviewsCount($: cheerio.CheerioAPI): number | null {
+  const selectors = [
+    '[itemprop="reviewCount"]',
+    '.review-count',
+    '.reviews',
+    'a[href*="/reviews"]',
+    '.text-white + div:contains("Reviews")',
+    '.lucide-star + span + span'
+  ];
+
+  for (const s of selectors) {
+    const reviews_text = $(s).first().text().trim();
+    if (reviews_text) {
+      const match = reviews_text.match(/\d+/);
+      if (match) return parseInt(match[0], 10);
+    }
+  }
+
+  // Final fallback: body text scan for "18 Reviews" or "18 Ratings"
+  const bodyText = $.text();
+  const match = bodyText.match(/(\d+)\s+(Reviews|Ratings|Reviewers)/i);
+  if (match) return parseInt(match[1], 10);
+
+  return null;
+}
+
+/**
+ * Helper to extract verified status from various fallback sources.
+ */
+function isVerified($: cheerio.CheerioAPI): boolean {
+  const verifiedText = $.text().toLowerCase();
+  if (verifiedText.includes('sulekha verified')) return true;
+  
+  const verifiedBadge = $('.icon-verified, .svg-verified, [title*="Verified"], [alt*="Verified"]').length > 0;
+  if (verifiedBadge) return true;
+
+  return false;
 }
 
 function parseStrategy2($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
@@ -183,8 +298,10 @@ function parseStrategy2($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
   const category = $('.category-tag, .biz-category').map((_, el) => $(el).text()).get().join(', ') || extractCategory($);
   
   const pin_code = extractPinCode(address) || extractPinCode($.text());
+  const rating = extractRating($);
+  const reviews_count = extractReviewsCount($);
 
-  return business ? { business, mobile, address, category, pin_code } : null;
+  return business ? { business, mobile, address, category, pin_code, rating, reviews_count } : null;
 }
 
 function parseStrategy3($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
@@ -193,8 +310,10 @@ function parseStrategy3($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
   const address = $('.loc-info').text().trim();
   const pin_code = extractPinCode(address) || extractPinCode($.text());
   const category = extractCategory($);
+  const rating = extractRating($);
+  const reviews_count = extractReviewsCount($);
 
-  return business && (mobile || address) ? { business, mobile, address, pin_code, category } : null;
+  return business && (mobile || address) ? { business, mobile, address, pin_code, category, rating, reviews_count } : null;
 }
 
 function parseStrategy4($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
@@ -203,8 +322,11 @@ function parseStrategy4($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
   const address = $('[itemprop="address"]').text().trim();
   const pin_code = $('[itemprop="postalCode"]').text().trim() || extractPinCode(address) || extractPinCode($.text());
   const category = $('[itemprop="category"]').first().text().trim() || extractCategory($);
+  const rating = extractRating($);
+  const reviews_count = extractReviewsCount($);
+  const is_verified = isVerified($);
 
-  return business ? { business, mobile, address, pin_code, category } : null;
+  return business ? { business, mobile, address, pin_code, category, rating, reviews_count, is_verified } : null;
 }
 
 // Strategy 5: Profile page layout
@@ -220,8 +342,11 @@ function parseStrategy5($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
   const address = locality || '';
   const pin_code = extractPinCode(address) || extractPinCode($.text());
   const category = extractCategory($);
+  const rating = extractRating($);
+  const reviews_count = extractReviewsCount($);
+  const is_verified = isVerified($);
 
-  return business ? { business, mobile, address, pin_code, category } : null;
+  return business ? { business, mobile, address, pin_code, category, rating, reviews_count, is_verified } : null;
 }
 
 // Strategy 6: Contact-address page (business-name attribute + tel links)
@@ -247,9 +372,12 @@ function parseStrategy6($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
     || $('[itemprop="address"]').text().trim();
   const pin_code = extractPinCode(address) || extractPinCode($.text());
   const category = extractCategory($);
+  const rating = extractRating($);
+  const reviews_count = extractReviewsCount($);
 
-  return business ? { business, mobile, address, pin_code, category } : null;
+  return business ? { business, mobile, address, pin_code, category, rating, reviews_count } : null;
 }
+
 // Strategy 7: New Premium UI (targeting text-white address and map-pin icon)
 function parseStrategy7($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
   const business = $('h1.title-primary').first().text().trim() || $('h1').first().text().trim();
@@ -286,6 +414,8 @@ function parseStrategy7($: cheerio.CheerioAPI): Partial<ParsedLead> | null {
 
   const pin_code = extractPinCode(address) || extractPinCode($.text());
   const category = extractCategory($);
+  const rating = extractRating($);
+  const reviews_count = extractReviewsCount($);
 
-  return business ? { business, mobile, address, pin_code, category } : null;
+  return business ? { business, mobile, address, pin_code, category, rating, reviews_count } : null;
 }

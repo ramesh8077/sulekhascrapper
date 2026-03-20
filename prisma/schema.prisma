@@ -19,8 +19,11 @@ model SulekhaLead {
   business   String?  @db.VarChar(500)
   pin_code   String?  @map("pin_code") @db.VarChar(10)
   address    String?  @db.Text
-  category   String?  @db.VarChar(300)
-  source_url String?  @map("source_url") @db.VarChar(1000)
+  category      String?  @db.VarChar(300)
+  rating        String?  @db.VarChar(10)
+  reviews_count Int?     @map("reviews_count")
+  is_verified   Boolean? @default(false) @map("is_verified")
+  source_url    String?  @map("source_url") @db.VarChar(1000)
   job_id     BigInt?  @map("job_id")
   scraped_at DateTime @default(now()) @map("scraped_at") @db.DateTime(0)
   unique_key String   @unique @map("unique_key") @db.VarChar(64)

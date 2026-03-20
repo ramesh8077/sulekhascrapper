@@ -9,6 +9,9 @@ export interface SulekhaLead {
   pin_code: string | null;
   address: string | null;
   category: string | null;
+  rating?: string | null;
+  reviews_count?: number | null;
+  is_verified?: boolean;
   source_url: string;
   job_id: number;
   scraped_at?: Date | string;
