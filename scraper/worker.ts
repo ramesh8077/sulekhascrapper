@@ -120,7 +120,7 @@ const scrapeWorker = new Worker(CONFIG.QUEUES.scrape, async (job: Job) => {
     return;
   }
 
-  console.log(`[Parse] Found: ${parsed.business} | Phone: ${parsed.mobile} | ${url}`);
+  console.log(`[Parse] Found: ${parsed.business} | Phone: ${parsed.mobile} | Rating: ${parsed.rating || 'N/A'} | Reviews: ${parsed.reviews_count ?? 'N/A'} | ${url}`);
 
   const lead = validateAndClean(parsed, jobId || 0, category);
   if (lead) {

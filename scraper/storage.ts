@@ -11,8 +11,10 @@ let flushTimer: NodeJS.Timeout | null = null;
 
 /**
  * Creates the necessary MySQL tables if they don't exist.
+ * Also ensures existing tables have the correct columns.
  */
 export async function createTableIfNotExists(): Promise<void> {
+  // 1. Create sulekha_leads if not exists
   const sql = `
     CREATE TABLE IF NOT EXISTS sulekha_leads (
         id           BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -21,6 +23,9 @@ export async function createTableIfNotExists(): Promise<void> {
         pin_code     VARCHAR(10),
         address      TEXT,
         category     VARCHAR(300),
+        rating       VARCHAR(10),
+        reviews_count INT,
+        is_verified  BOOLEAN DEFAULT FALSE,
         source_url   VARCHAR(1000),
         job_id       BIGINT,
         scraped_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -35,6 +40,18 @@ export async function createTableIfNotExists(): Promise<void> {
   `;
   await pool.query(sql);
 
+  // 2. Ensure missing columns exist in sulekha_leads (Migration logic)
+  try {
+    const [columns]: [any[], any] = await pool.query('SHOW COLUMNS FROM sulekha_leads LIKE "is_verified"');
+    if (columns.length === 0) {
+      console.log('Adding missing column: is_verified to sulekha_leads...');
+      await pool.query('ALTER TABLE sulekha_leads ADD COLUMN is_verified BOOLEAN DEFAULT FALSE AFTER reviews_count');
+    }
+  } catch (err) {
+    console.warn('⚠️ Could not check/add is_verified column:', (err as Error).message);
+  }
+
+  // 3. Create scraping_jobs if not exists
   const jobsSql = `
     CREATE TABLE IF NOT EXISTS scraping_jobs (
         id           BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -79,17 +96,27 @@ export async function flushLeads(): Promise<void> {
 
   console.log(`Bulk inserting ${leadsToInsert.length} leads into MySQL...`);
 
-  const keys = ['mobile', 'business', 'pin_code', 'address', 'category', 'source_url', 'job_id', 'unique_key'];
+  const keys = ['mobile', 'business', 'pin_code', 'address', 'category', 'rating', 'reviews_count', 'is_verified', 'source_url', 'job_id', 'unique_key'];
   const values = leadsToInsert.map(l => [
-    l.mobile, l.business, l.pin_code, l.address, l.category, l.source_url, l.job_id, l.unique_key
+    l.mobile, l.business, l.pin_code, l.address, l.category, l.rating, l.reviews_count, l.is_verified ? 1 : 0, l.source_url, l.job_id, l.unique_key
   ]);
 
-  const sql = `INSERT IGNORE INTO sulekha_leads (${keys.join(', ')}) VALUES ?`;
+  const sql = `
+    INSERT INTO sulekha_leads (${keys.join(', ')}) 
+    VALUES ?
+    ON DUPLICATE KEY UPDATE 
+      rating = VALUES(rating),
+      reviews_count = VALUES(reviews_count),
+      is_verified = VALUES(is_verified),
+      category = VALUES(category),
+      address = VALUES(address),
+      scraped_at = CURRENT_TIMESTAMP
+  `;
   
   try {
     await pool.query(sql, [values]);
-    console.log(`✅ Bulk insert complete.`);
+    console.log(`✅ Bulk upsert complete.`);
   } catch (error) {
-    console.error('❌ Bulk insert failed:', error);
+    console.error('❌ Bulk upsert failed:', error);
   }
 }
