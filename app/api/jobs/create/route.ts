@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { pool, queryWithRetry } from '@/lib/mysqlPool';
-import { discoveryQueue } from '@/lib/bullmqQueues';
 
 export async function POST(req: Request) {
   try {
@@ -12,7 +11,7 @@ export async function POST(req: Request) {
 
     const leadsTarget = leads_limit || 100;
     
-    // [C8] Using global queryWithRetry for remote DB stability
+    // Insert job as 'pending' — the worker's Job Controller will pick it up sequentially
     const [result]: any = await queryWithRetry(
       'INSERT INTO scraping_jobs (keyword, location_filter, total_urls_estimate, leads_limit, status) VALUES (?, ?, ?, ?, ?)',
       [keyword, location_filter, 0, leadsTarget, 'pending']
@@ -20,23 +19,22 @@ export async function POST(req: Request) {
 
     const jobId = result.insertId;
 
-    // Trigger URL Discovery via BullMQ
-    await discoveryQueue.add('discover', { 
-      jobId, 
-      keyword, 
-      location_filter, 
-      leads_limit: leadsTarget 
-    }, {
-      removeOnComplete: true,
-      removeOnFail: false
-    });
+    // Check how many jobs are ahead in the queue
+    const [pendingCount]: any = await queryWithRetry(
+      'SELECT COUNT(*) as count FROM scraping_jobs WHERE status IN ("pending", "running") AND id < ?',
+      [jobId]
+    );
+    const queuePosition = (pendingCount[0]?.count || 0) + 1;
 
-    console.log(`[JOB-CREATE] Created job ${jobId} for ${keyword} in ${location_filter} (Leads Limit: ${leadsTarget})`);
+    console.log(`[JOB-CREATE] Created job ${jobId} for "${keyword}" in "${location_filter}" (Leads: ${leadsTarget}, Queue Position: ${queuePosition})`);
 
     return NextResponse.json({
       job_id: jobId,
       status: 'pending',
-      message: 'Job created. Discovering listings...'
+      queue_position: queuePosition,
+      message: queuePosition === 1 
+        ? 'Job created. Will start processing shortly.' 
+        : `Job created. ${queuePosition - 1} job(s) ahead in queue.`
     });
   } catch (error) {
     console.error('Create Job API Error:', error);
