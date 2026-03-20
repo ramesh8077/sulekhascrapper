@@ -2,7 +2,7 @@
 
 import { Badge } from "@/components/ui/Badge";
 import { ScrapeJob } from "@/types";
-import { ExternalLink, Trash2 } from "lucide-react";
+import { Eye, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -77,13 +77,15 @@ export function RecentJobsTable({ jobs, onDelete }: RecentJobsTableProps) {
                 <Badge variant={job.status}>{job.status}</Badge>
               </td>
               <td className="px-6 py-4">
-                <div className="flex justify-center">
-                  {/* <Link 
+                <div className="flex justify-center items-center gap-1">
+                  <Link
                     href={`/dashboard/jobs/${job.id}`}
                     className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
+                    title="View job details"
+                    aria-label={`View details for job ${job.id}`}
                   >
-                    <ExternalLink className="w-4 h-4" />
-                  </Link> */}
+                    <Eye className="w-4 h-4" />
+                  </Link>
                   <button
                     type="button"
                     onClick={(e) => handleDelete(e, job.id)}

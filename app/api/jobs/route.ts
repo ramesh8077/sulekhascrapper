@@ -10,7 +10,14 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const page = parseInt(searchParams.get('page') || '1');
     const size = parseInt(searchParams.get('size') || '10');
+    const status = searchParams.get('status');
     const offset = (page - 1) * size;
+    const validStatuses = ['pending', 'running', 'completed'];
+    const hasStatusFilter = !!status && validStatuses.includes(status);
+
+    const whereClause = hasStatusFilter ? 'WHERE j.status = ?' : '';
+    const listParams = hasStatusFilter ? [status, size, offset] : [size, offset];
+    const countParams = hasStatusFilter ? [status] : [];
 
     const [rows]: [any[], any] = await pool.query(
       `SELECT
@@ -22,12 +29,16 @@ export async function GET(req: Request) {
         FROM sulekha_leads
         GROUP BY job_id
       ) l ON l.job_id = j.id
+      ${whereClause}
       ORDER BY j.created_at DESC
       LIMIT ? OFFSET ?`,
-      [size, offset]
+      listParams
     );
 
-    const [totalResult]: any = await pool.query('SELECT COUNT(*) as total FROM scraping_jobs');
+    const [totalResult]: any = await pool.query(
+      `SELECT COUNT(*) as total FROM scraping_jobs j ${whereClause}`,
+      countParams
+    );
 
     return NextResponse.json({
       jobs: rows,

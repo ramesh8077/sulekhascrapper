@@ -10,7 +10,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { Database, Filter } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 20;
 
 export default function DataExplorerPage() {
   const {

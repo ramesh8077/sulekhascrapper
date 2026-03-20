@@ -6,7 +6,7 @@ import { PinCodeBarChart } from "@/components/analytics/PinCodeBarChart";
 import { TopCitiesPieChart } from "@/components/analytics/TopCitiesPieChart";
 import { Spinner } from "@/components/ui/Spinner";
 import { KpiCard } from "@/components/dashboard/KpiCard";
-import { MapPin, Tag, PieChart, BarChart, Building2, TrendingUp } from "lucide-react";
+import { Tag, PieChart, BarChart, Building2, TrendingUp, Star } from "lucide-react";
 
 export default function AnalyticsPage() {
   const { data, summary, loading } = useAnalytics();
@@ -47,7 +47,7 @@ export default function AnalyticsPage() {
         <div className="hover:scale-[1.02] transition-transform duration-300">
           <KpiCard
             title="Top City"
-            value={data?.by_city?.[0]?.name || "N/A"}
+            value={(data?.by_city?.[0]?.name || "").replace(/\s*-\s*$/, "") || "N/A"}
             icon={Building2}
             color="emerald"
           />
@@ -127,19 +127,20 @@ export default function AnalyticsPage() {
           <div className="px-6 pt-6 pb-4">
             <h3 className="font-semibold text-slate-800 flex items-center gap-2">
               <span className="flex items-center justify-center w-9 h-9 rounded-lg bg-rose-500/10">
-                <MapPin className="w-5 h-5 text-rose-600" />
+                <Star className="w-5 h-5 text-rose-600" />
               </span>
-              Pin Code Distribution (Top 20)
+              Top Reviewed Categories (Top 10)
             </h3>
+            <p className="text-slate-500 text-sm mt-1">Categories ranked by total reviews count</p>
           </div>
 
           <div className="h-80 px-6 pb-6">
-            <PinCodeBarChart data={data?.by_pin_code || []} />
+            <PinCodeBarChart data={data?.by_category_reviews || []} />
           </div>
 
-          {(!data?.by_pin_code || data.by_pin_code.length === 0) && (
+          {(!data?.by_category_reviews || data.by_category_reviews.length === 0) && (
             <div className="absolute inset-0 flex items-center justify-center text-slate-400 text-sm">
-              No pin code data available
+              No review data available
             </div>
           )}
         </div>

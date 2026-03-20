@@ -62,6 +62,28 @@ async function getTopCitiesFromMySQL(limit: number = 8) {
     .map(([name, value]) => ({ name, value }));
 }
 
+async function getTopCategoryReviewsFromMySQL(limit: number = 20) {
+  const [rows]: any = await pool.query(
+    `SELECT 
+      category as name,
+      CASE
+        WHEN COALESCE(SUM(reviews_count), 0) > 0 THEN COALESCE(SUM(reviews_count), 0)
+        ELSE SUM(CASE WHEN rating IS NOT NULL AND TRIM(rating) <> '' THEN 1 ELSE 0 END)
+      END as value
+     FROM sulekha_leads
+     WHERE category IS NOT NULL AND TRIM(category) <> ''
+     GROUP BY category
+     ORDER BY value DESC
+     LIMIT ?`,
+    [limit]
+  );
+
+  return rows.map((r: any) => ({
+    name: r.name,
+    value: Number(r.value || 0),
+  }));
+}
+
 /**
  * Searches leads using Elasticsearch.
  */
@@ -73,6 +95,36 @@ export async function searchLeads(
   page: number = 1,
   size: number = 20
 ) {
+  const hydrateRatingAndReviews = async (rows: any[]) => {
+    if (!rows || rows.length === 0) return rows;
+    const uniqueKeys = rows
+      .map((r: any) => r?.unique_key)
+      .filter((k: any) => typeof k === 'string' && k.trim() !== '');
+    if (uniqueKeys.length === 0) return rows;
+
+    const placeholders = uniqueKeys.map(() => '?').join(',');
+    const [metaRows]: any = await pool.query(
+      `SELECT unique_key, rating, reviews_count
+       FROM sulekha_leads
+       WHERE unique_key IN (${placeholders})`,
+      uniqueKeys
+    );
+
+    const metaByKey = new Map<string, any>(
+      (metaRows || []).map((r: any) => [r.unique_key, r])
+    );
+
+    return rows.map((row: any) => {
+      const meta = metaByKey.get(row?.unique_key);
+      if (!meta) return row;
+      return {
+        ...row,
+        rating: row?.rating ?? meta.rating ?? null,
+        reviews_count: row?.reviews_count ?? meta.reviews_count ?? 0,
+      };
+    });
+  };
+
   const searchLeadsFromMySQL = async () => {
     const offset = (page - 1) * size;
     let sql = 'SELECT * FROM sulekha_leads WHERE 1=1';
@@ -114,7 +166,7 @@ export async function searchLeads(
     const [rows]: any = await pool.query(sql, params);
     return {
       total: countResult[0].total,
-      results: rows,
+      results: await hydrateRatingAndReviews(rows),
     };
   };
 
@@ -193,9 +245,10 @@ export async function searchLeads(
       return mysqlCountResult;
     }
 
+    const esRows = body.hits.hits.map((h: any) => h._source);
     return {
       total: esTotal,
-      results: body.hits.hits.map((h: any) => h._source),
+      results: await hydrateRatingAndReviews(esRows),
     };
   } catch (error) {
     console.warn('⚠️ ES Search failed, falling back to MySQL:', (error as Error).message);
@@ -223,6 +276,18 @@ export async function getAnalytics() {
               aggs: {
                 by_category: {
                   terms: { field: categoryField, size: 20 },
+                },
+                by_category_reviews: {
+                  terms: {
+                    field: categoryField,
+                    size: 20,
+                    order: { total_reviews: 'desc' },
+                  },
+                  aggs: {
+                    total_reviews: {
+                      sum: { field: 'reviews_count' },
+                    },
+                  },
                 },
                 by_pin_code: {
                   terms: { field: pinField, size: 20 },
@@ -252,19 +317,26 @@ export async function getAnalytics() {
     const byCity = await getTopCitiesFromMySQL();
     const esByCategory =
       aggs.by_category?.buckets?.map((b: any) => ({ name: b.key, value: b.doc_count })) || [];
+    const esByCategoryReviews =
+      aggs.by_category_reviews?.buckets?.map((b: any) => ({
+        name: b.key,
+        value: Number(b.total_reviews?.value || 0),
+      })) || [];
     const esByPinCode =
       aggs.by_pin_code?.buckets?.map((b: any) => ({ name: b.key, value: b.doc_count })) || [];
 
     // If category agg is empty (text-only mapping), use MySQL-derived chart sets.
     if (esByCategory.length === 0) {
-      const [[byCategory], [byPinCode], [overTime], [total]]: any = await Promise.all([
+      const [[byCategory], [byPinCode], [overTime], [total], byCategoryReviews]: any = await Promise.all([
         pool.query('SELECT category as name, COUNT(*) as value FROM sulekha_leads GROUP BY category ORDER BY value DESC LIMIT 20'),
         pool.query('SELECT pin_code as name, COUNT(*) as value FROM sulekha_leads GROUP BY pin_code ORDER BY value DESC LIMIT 20'),
         pool.query('SELECT DATE(scraped_at) as date, COUNT(*) as count FROM sulekha_leads GROUP BY DATE(scraped_at) ORDER BY date ASC'),
-        pool.query('SELECT COUNT(*) as total FROM sulekha_leads')
+        pool.query('SELECT COUNT(*) as total FROM sulekha_leads'),
+        getTopCategoryReviewsFromMySQL(20),
       ]);
       return {
         by_category: byCategory,
+        by_category_reviews: byCategoryReviews,
         by_pin_code: byPinCode,
         by_city: byCity,
         leads_over_time: overTime.map((r: any) => ({ ...r, date: r.date.toISOString().split('T')[0] })),
@@ -272,8 +344,14 @@ export async function getAnalytics() {
       };
     }
 
+    const needsCategoryReviewsFallback = esByCategoryReviews.length === 0 || esByCategoryReviews.every((b: any) => Number(b.value || 0) === 0);
+    const byCategoryReviews = needsCategoryReviewsFallback
+      ? await getTopCategoryReviewsFromMySQL(20)
+      : esByCategoryReviews;
+
     return {
       by_category: esByCategory,
+      by_category_reviews: byCategoryReviews,
       by_pin_code: esByPinCode,
       by_city: byCity,
       leads_over_time: aggs.leads_over_time.buckets.map((b: any) => ({
@@ -289,17 +367,20 @@ export async function getAnalytics() {
       [byCategory],
       [byPinCode],
       [overTime],
-      [total]
+      [total],
+      byCategoryReviews,
     ]: any = await Promise.all([
       pool.query('SELECT category as name, COUNT(*) as value FROM sulekha_leads GROUP BY category ORDER BY value DESC LIMIT 20'),
       pool.query('SELECT pin_code as name, COUNT(*) as value FROM sulekha_leads GROUP BY pin_code ORDER BY value DESC LIMIT 20'),
       pool.query('SELECT DATE(scraped_at) as date, COUNT(*) as count FROM sulekha_leads GROUP BY DATE(scraped_at) ORDER BY date ASC'),
-      pool.query('SELECT COUNT(*) as total FROM sulekha_leads')
+      pool.query('SELECT COUNT(*) as total FROM sulekha_leads'),
+      getTopCategoryReviewsFromMySQL(20),
     ]);
     const byCity = await getTopCitiesFromMySQL();
 
     return {
       by_category: byCategory,
+      by_category_reviews: byCategoryReviews,
       by_pin_code: byPinCode,
       by_city: byCity,
       leads_over_time: overTime.map((r: any) => ({ ...r, date: r.date.toISOString().split('T')[0] })),

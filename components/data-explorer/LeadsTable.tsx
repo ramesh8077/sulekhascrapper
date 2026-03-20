@@ -83,6 +83,22 @@ export function LeadsTable({
     }
   };
 
+  const formatRating = (value: unknown) => {
+    if (value === null || value === undefined) return "N/A";
+    const raw = String(value).trim();
+    if (!raw) return "N/A";
+    const num = Number(raw);
+    if (Number.isFinite(num)) return `${num.toFixed(1)} / 5`;
+    return `${raw} / 5`;
+  };
+
+  const formatReviewsCount = (value: unknown) => {
+    if (value === null || value === undefined) return "N/A";
+    const num = Number(value);
+    if (!Number.isFinite(num)) return "N/A";
+    return Math.max(0, Math.trunc(num)).toLocaleString();
+  };
+
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left border-collapse">
@@ -108,6 +124,8 @@ export function LeadsTable({
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Contact Info</th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Location</th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Category</th>
+            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Rating</th>
+            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Reviews</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -130,7 +148,12 @@ export function LeadsTable({
               </td>
               <td className="px-6 py-4 max-w-xs">
                 <div className="flex flex-col">
-                  <span className="font-bold text-slate-900 line-clamp-1">{lead.business}</span>
+                  <span
+                    className="font-bold text-slate-900 line-clamp-1"
+                    title={lead.business || ""}
+                  >
+                    {lead.business}
+                  </span>
                   <span className="text-[10px] text-slate-400 mt-0.5 uppercase tracking-tighter">ID: {lead.unique_key.slice(0, 8)}...</span>
                 </div>
               </td>
@@ -164,7 +187,12 @@ export function LeadsTable({
               <td className="px-6 py-4">
                 <div className="flex items-center gap-2 max-w-xs overflow-hidden">
                   <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
-                  <span className="text-xs text-slate-600 line-clamp-1">{lead.address || 'N/A'}</span>
+                  <span
+                    className="text-xs text-slate-600 line-clamp-1"
+                    title={lead.address || "N/A"}
+                  >
+                    {lead.address || 'N/A'}
+                  </span>
                   {/* {lead.pin_code && (
                     <Badge variant="pending" className="bg-slate-100 border-none px-1.5 py-0">
                       {lead.pin_code}
@@ -175,8 +203,23 @@ export function LeadsTable({
               <td className="px-6 py-4">
                 <div className="flex items-center gap-2">
                   <Tag className="w-3 h-3 text-indigo-400" />
-                  <span className="text-xs font-medium text-slate-600">{lead.category?.split(',')[0]}</span>
+                  <span
+                    className="text-xs font-medium text-slate-600 line-clamp-1"
+                    title={lead.category || "N/A"}
+                  >
+                    {lead.category?.split(',')[0] || "N/A"}
+                  </span>
                 </div>
+              </td>
+              <td className="px-6 py-4">
+                <span className="text-xs font-semibold text-slate-700">
+                  {formatRating(lead.rating)}
+                </span>
+              </td>
+              <td className="px-6 py-4">
+                <span className="text-xs text-slate-600">
+                  {formatReviewsCount(lead.reviews_count)}
+                </span>
               </td>
             </tr>
           ))}

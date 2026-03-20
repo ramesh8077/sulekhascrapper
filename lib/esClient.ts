@@ -65,6 +65,8 @@ export async function createIndexIfNotExists(): Promise<void> {
             analyzer: 'indian_text',
             fields: { raw: { type: 'keyword' } },
           },
+          rating: { type: 'keyword' },
+          reviews_count: { type: 'integer' },
           source_url: { type: 'keyword' },
           scraped_at: { type: 'date' },
         },
