@@ -11,7 +11,7 @@ export default function AssistantPage() {
           <span className="p-2 rounded-xl bg-indigo-100">
             <Bot className="w-7 h-7 text-indigo-600" />
           </span>
-          <span className="text-indigo-500">AI Assistant</span>
+          <span className="text-indigo-500">Bot Assistant</span>
         </h1>
         <p className="text-slate-500 mt-2">
           Ask questions about your stored leads and get quick insights.

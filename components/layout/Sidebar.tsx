@@ -140,7 +140,7 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
             <Bot className="w-5 h-5 text-white" />
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-semibold leading-none">AI Assistant</p>
+            <p className="text-sm font-semibold leading-none">Bot Assistant</p>
             <p className="text-[11px] mt-1 text-blue-100/80">Ask leads insights</p>
           </div>
         </Link>

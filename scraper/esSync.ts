@@ -38,6 +38,8 @@ export async function syncToElasticsearch(): Promise<void> {
         pin_code: doc.pin_code,
         address: doc.address,
         category: doc.category,
+        rating: doc.rating ?? null,
+        reviews_count: Number(doc.reviews_count || 0),
         source_url: doc.source_url,
         scraped_at: doc.scraped_at,
       }

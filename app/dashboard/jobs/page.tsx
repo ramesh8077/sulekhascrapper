@@ -10,12 +10,15 @@ import { api } from "@/lib/api";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 
+type JobStatusFilter = "all" | "pending" | "running" | "completed";
+
 export default function JobsPage() {
   const router = useRouter();
   const [jobs, setJobs] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState<JobStatusFilter>("all");
   const [mounted, setMounted] = useState(false);
   const [openCampaignModal, setOpenCampaignModal] = useState(false);
   const [creatingCampaign, setCreatingCampaign] = useState(false);
@@ -29,7 +32,8 @@ export default function JobsPage() {
   const fetchJobs = async () => {
     setLoading(true);
     try {
-      const resp = await api.get(`/jobs?page=${page}&size=10`);
+      const statusQuery = statusFilter !== "all" ? `&status=${statusFilter}` : "";
+      const resp = await api.get(`/jobs?page=${page}&size=10${statusQuery}`);
       setJobs(resp.data.jobs);
       setTotal(resp.data.total);
     } catch (e) {
@@ -41,7 +45,7 @@ export default function JobsPage() {
 
   useEffect(() => {
     fetchJobs();
-  }, [page]);
+  }, [page, statusFilter]);
 
   useEffect(() => {
     setMounted(true);
@@ -90,7 +94,40 @@ export default function JobsPage() {
         </div>
 
         {/* ACTION BUTTONS */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap justify-end">
+          <div
+            className="inline-flex items-center rounded-xl border border-slate-200 bg-white/95 shadow-sm p-1"
+            role="tablist"
+            aria-label="Filter jobs by status"
+          >
+            {[
+              { id: "all", label: "All" },
+              { id: "running", label: "Running" },
+              { id: "pending", label: "Pending" },
+              { id: "completed", label: "Completed" },
+            ].map((option) => {
+              const active = statusFilter === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setStatusFilter(option.id as JobStatusFilter);
+                    setPage(1);
+                  }}
+                  className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
+                    active
+                      ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow"
+                      : "text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
 
           {/* Refresh */}
           <button
@@ -297,7 +334,7 @@ export default function JobsPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-3 pt-2">
+                <div className="flex items-center justify-between gap-3 pt-2">
                   <button
                     type="button"
                     onClick={() => setOpenCampaignModal(false)}

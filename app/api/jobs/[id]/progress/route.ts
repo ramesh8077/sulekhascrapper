@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { getProgress } from '@/scraper/urlQueue';
 import { pool } from '@/lib/mysqlPool';
 
 /**
@@ -11,7 +10,21 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   try {
     const { id } = await params;
     const jobId = parseInt(id);
-    const progress = await getProgress();
+
+    const [jobRows]: [any[], any] = await pool.query(
+      `SELECT id, status, processed_urls, total_urls_estimate
+       FROM scraping_jobs
+       WHERE id = ?`,
+      [jobId]
+    );
+
+    if (jobRows.length === 0) {
+      return NextResponse.json({ error: 'Job not found' }, { status: 404 });
+    }
+
+    const job = jobRows[0];
+    const processed_urls = Number(job.processed_urls || 0);
+    const total_urls = Number(job.total_urls_estimate || 0);
 
     // Fetch leads collected for this specific job from MySQL
     const [leadsResult]: any = await pool.query(
@@ -20,17 +33,22 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     );
 
     const leads_collected = leadsResult[0].count;
-    const percent_complete = progress.total > 0 ? (progress.done / progress.total) * 100 : 0;
+    const percent_complete =
+      total_urls > 0
+        ? Math.min((processed_urls / total_urls) * 100, 100)
+        : job.status === 'completed'
+          ? 100
+          : 0;
     
     // Simple ETA calculation: 5 seconds per URL remaining
-    const remaining = progress.total - progress.done;
-    const eta_minutes = Math.ceil((remaining * 5) / 60);
+    const remaining = Math.max(total_urls - processed_urls, 0);
+    const eta_minutes = job.status === 'completed' ? 0 : Math.ceil((remaining * 5) / 60);
 
     return NextResponse.json({
       job_id: jobId,
-      status: progress.done >= progress.total ? 'completed' : 'running',
-      processed_urls: progress.done,
-      total_urls: progress.total,
+      status: job.status,
+      processed_urls,
+      total_urls,
       leads_collected,
       percent_complete,
       eta_minutes,

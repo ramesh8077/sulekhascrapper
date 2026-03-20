@@ -117,7 +117,7 @@ export function AiAssistantCard() {
           <span className="p-1.5 rounded-lg bg-indigo-100 animate-pulse">
             <Bot className="w-4 h-4 text-indigo-600" />
           </span>
-          AI Assistant
+          Bot Assistant
         </h2>
         <p className="text-sm text-slate-500 mt-1">Ask anything about leads, jobs, scraping, or how the system works.</p>
       </div>
