@@ -37,6 +37,16 @@ export function useLeads() {
     fetchLeads();
   }, [page, category, city]);
 
+  useEffect(() => {
+    // If search text is cleared, auto-load full results again.
+    if (query.trim() !== '') return;
+    if (page !== 1) {
+      setPage(1);
+      return;
+    }
+    fetchLeads();
+  }, [query]);
+
   const search = () => {
     setPage(1);
     fetchLeads();
