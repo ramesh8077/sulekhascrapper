@@ -364,7 +364,7 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <button
+          {/* <button
             type="button"
             onClick={handleLogout}
             disabled={loggingOut}
@@ -372,7 +372,7 @@ export default function SettingsPage() {
           >
             {loggingOut ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
             Logout
-          </button>
+          </button> */}
         </section>
       </div>
 

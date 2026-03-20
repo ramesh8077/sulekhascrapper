@@ -22,21 +22,20 @@ export async function GET(req: Request) {
 
     const staticAnswerable = [
       "Hi",
-      "Who are you?",
-      "What can you do?",
-      "Thanks",
+      "Is my system healthy?",
+      "How many leads did we get today?",
+      "Which is the most competitive category?",
+      "Show verified leads count",
+      "Which businesses are best rated?",
+      "Why is my scraping job failing?",
+      "How do I export leads to Excel?",
+      "What is this project?",
+      "What tech stack is used?",
+      "How does the scraper work?",
+      "Tell me about the architecture",
       "Show total leads",
       "Top categories",
-      "Top cities",
-      "Recent leads",
-      "Phone coverage",
-      "How many leads have phone numbers",
-      "Leads without phone",
-      "Total jobs",
-      "Jobs status summary",
-      "Recent jobs",
-      "Top job keywords",
-      "Average leads per job",
+      "Recent jobs summary",
     ];
 
     const pushUnique = (value: string) => {

@@ -38,6 +38,7 @@ model SulekhaLead {
 
 model ScrapingJob {
   id                  BigInt    @id @default(autoincrement())
+  campaign_name       String?   @map("campaign_name") @db.VarChar(255)
   keyword             String?   @db.VarChar(255)
   location_filter     String?   @map("location_filter") @db.VarChar(255)
   total_urls_estimate Int?      @map("total_urls_estimate")

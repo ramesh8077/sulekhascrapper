@@ -3,7 +3,7 @@ import { pool, queryWithRetry } from '@/lib/mysqlPool';
 
 export async function POST(req: Request) {
   try {
-    const { keyword, location_filter, leads_limit } = await req.json();
+    const { campaign_name, keyword, location_filter, leads_limit } = await req.json();
 
     if (!keyword || !location_filter) {
       return NextResponse.json({ error: 'Category and City are required' }, { status: 400 });
@@ -13,8 +13,8 @@ export async function POST(req: Request) {
     
     // Insert job as 'pending' — the worker's Job Controller will pick it up sequentially
     const [result]: any = await queryWithRetry(
-      'INSERT INTO scraping_jobs (keyword, location_filter, total_urls_estimate, leads_limit, status) VALUES (?, ?, ?, ?, ?)',
-      [keyword, location_filter, 0, leadsTarget, 'pending']
+      'INSERT INTO scraping_jobs (campaign_name, keyword, location_filter, total_urls_estimate, leads_limit, status) VALUES (?, ?, ?, ?, ?, ?)',
+      [campaign_name || null, keyword, location_filter, 0, leadsTarget, 'pending']
     );
 
     const jobId = result.insertId;

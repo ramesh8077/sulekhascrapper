@@ -55,6 +55,7 @@ export async function createTableIfNotExists(): Promise<void> {
   const jobsSql = `
     CREATE TABLE IF NOT EXISTS scraping_jobs (
         id           BIGINT AUTO_INCREMENT PRIMARY KEY,
+        campaign_name VARCHAR(255),
         keyword      VARCHAR(255),
         location_filter VARCHAR(255),
         total_urls_estimate INT,
@@ -65,6 +66,17 @@ export async function createTableIfNotExists(): Promise<void> {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `;
   await pool.query(jobsSql);
+
+  // 4. Migration for scraping_jobs - add campaign_name if missing
+  try {
+    const [columns]: [any[], any] = await pool.query('SHOW COLUMNS FROM scraping_jobs LIKE "campaign_name"');
+    if (columns.length === 0) {
+      console.log('Adding missing column: campaign_name to scraping_jobs...');
+      await pool.query('ALTER TABLE scraping_jobs ADD COLUMN campaign_name VARCHAR(255) AFTER id');
+    }
+  } catch (err) {
+    console.warn('⚠️ Could not check/add campaign_name column:', (err as Error).message);
+  }
 }
 
 /**
