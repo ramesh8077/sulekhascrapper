@@ -180,7 +180,7 @@ export default function SettingsPage() {
     <div className="space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div>
         <h1 className="text-3xl font-bold text-slate-900 tracking-tight">
-          <span className="text-indigo-500">Settings</span>
+          <span className="text-indigo-500">Profile Management</span>
         </h1>
         <p className="text-slate-500 mt-2">Manage your profile, security preferences, and account actions.</p>
       </div>
@@ -272,20 +272,13 @@ export default function SettingsPage() {
                       onChange={(e) => setEmail(e.target.value)}
                       className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition"
                       placeholder="name@company.com"
+                      readOnly={true}
+                      title="Email cannot be changed"
                     />
                   </div>
                 </label>
 
-                {!showPasswordField ? (
-                  <button
-                    type="button"
-                    onClick={() => setShowPasswordField(true)}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 hover:border-slate-400 hover:-translate-y-0.5 transition-all"
-                  >
-                    <Shield className="w-4 h-4" />
-                    Update Password
-                  </button>
-                ) : (
+                {!showPasswordField ? null : (
                   <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 hover:border-indigo-200 transition-colors">
                     <label className="block space-y-1.5">
                       <span className="text-sm font-medium text-slate-700">Current Password</span>
@@ -327,14 +320,30 @@ export default function SettingsPage() {
                   </div>
                 )}
 
-                <button
-                  type="submit"
-                  disabled={saving || !hasProfileChanges || !isPasswordSectionValid}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 text-white text-sm font-semibold hover:from-indigo-700 hover:to-indigo-600 hover:-translate-y-0.5 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg"
+                <div
+                  className={`flex items-center gap-3 flex-wrap ${
+                    showPasswordField ? "justify-center" : "justify-between"
+                  }`}
                 >
-                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                  Save Changes
-                </button>
+                  {!showPasswordField && (
+                    <button
+                      type="button"
+                      onClick={() => setShowPasswordField(true)}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 hover:border-slate-400 hover:-translate-y-0.5 transition-all"
+                    >
+                      <Shield className="w-4 h-4" />
+                      Update Password
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={saving || !hasProfileChanges || !isPasswordSectionValid}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 text-white text-sm font-semibold hover:from-indigo-700 hover:to-indigo-600 hover:-translate-y-0.5 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg"
+                  >
+                    {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                    Save Changes
+                  </button>
+                </div>
           </form>
         </section>
 

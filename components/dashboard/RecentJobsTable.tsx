@@ -51,7 +51,10 @@ export function RecentJobsTable({ jobs, onDelete }: RecentJobsTableProps) {
         </thead>
         <tbody className="divide-y divide-slate-100">
           {jobs.map((job, index) => (
-            <tr key={job.id} className="hover:bg-slate-50/50 transition-colors group">
+            <tr
+              key={job.id}
+              className="group bg-transparent transition-all duration-500 ease-out hover:bg-gradient-to-r hover:from-indigo-100/85 hover:via-fuchsia-100/80 hover:to-pink-100/85 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.85),inset_0_-1px_0_rgba(99,102,241,0.18)]"
+            >
               <td className="px-6 py-4 text-slate-500 font-medium tabular-nums">
                 {index + 1}
               </td>

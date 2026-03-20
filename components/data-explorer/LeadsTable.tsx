@@ -112,7 +112,10 @@ export function LeadsTable({
         </thead>
         <tbody className="divide-y divide-slate-100">
           {leads.map((lead, index) => (
-            <tr key={lead.unique_key} className="hover:bg-slate-50/50 transition-colors group">
+            <tr
+              key={lead.unique_key}
+              className="group bg-transparent transition-all duration-500 ease-out hover:bg-gradient-to-r hover:from-indigo-100/85 hover:via-fuchsia-100/80 hover:to-pink-100/85 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.85),inset_0_-1px_0_rgba(99,102,241,0.18)]"
+            >
               <td className="px-4 py-4 text-center align-middle">
                 <input
                   type="checkbox"
