@@ -12,7 +12,7 @@ export async function GET(req: Request) {
     const size = parseInt(searchParams.get('size') || '10');
     const status = searchParams.get('status');
     const offset = (page - 1) * size;
-    const validStatuses = ['pending', 'running', 'completed'];
+    const validStatuses = ['running', 'failed', 'completed'];
     const hasStatusFilter = !!status && validStatuses.includes(status);
 
     const whereClause = hasStatusFilter ? 'WHERE j.status = ?' : '';

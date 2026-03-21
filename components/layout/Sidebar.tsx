@@ -42,7 +42,7 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
       console.warn("Logout API failed, proceeding with local sign out.");
     }
     logout();
-    window.location.assign("/login");
+    window.location.assign("/");
     onClose?.();
   };
 
@@ -145,7 +145,7 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
           </div>
         </Link>
       </div>
-
+            
       {/* Footer */}
       <div className="p-3 border-t border-white/15">
         <button

@@ -39,7 +39,7 @@ export function useAuth() {
   useEffect(() => {
     if (!hasHydrated) return;
     if (!token) {
-      router.push('/login');
+      router.push('/');
     } else {
       setLoading(false);
     }

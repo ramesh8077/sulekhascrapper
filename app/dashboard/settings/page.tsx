@@ -117,7 +117,7 @@ export default function SettingsPage() {
       console.warn("Logout API failed, proceeding with local sign out.");
     } finally {
       logout();
-      window.location.assign("/login");
+      window.location.assign("/");
       setLoggingOut(false);
     }
   };

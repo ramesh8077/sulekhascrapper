@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 
-type JobStatusFilter = "all" | "pending" | "running" | "completed";
+type JobStatusFilter = "all" | "running" | "failed" | "completed";
 
 export default function JobsPage() {
   const router = useRouter();
@@ -103,7 +103,7 @@ export default function JobsPage() {
             {[
               { id: "all", label: "All" },
               { id: "running", label: "Running" },
-              { id: "pending", label: "Pending" },
+              { id: "failed", label: "Failed" },
               { id: "completed", label: "Completed" },
             ].map((option) => {
               const active = statusFilter === option.id;
@@ -172,6 +172,7 @@ export default function JobsPage() {
         {!loading && jobs.length > 0 && (
           <RecentJobsTable
             jobs={jobs}
+            serialStart={(page - 1) * 10}
             onDelete={async (jobId) => {
               await api.delete(`/jobs/${jobId}`);
               await fetchJobs();

@@ -37,8 +37,8 @@ api.interceptors.response.use(
       // Keep auth form state/errors intact on expected auth failures.
       if (!isAuthRequest) {
         Cookies.remove('token');
-        if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-          window.location.assign('/login');
+        if (typeof window !== 'undefined' && window.location.pathname !== '/') {
+          window.location.assign('/');
         }
       }
     }

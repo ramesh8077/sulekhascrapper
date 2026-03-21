@@ -1,18 +1,9 @@
-import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
+import AuthLanding from "@/components/auth/AuthLanding";
 
 /**
- * Landing page redirects to dashboard if authenticated, else to login.
+ * Always show public landing page first.
+ * Login/Register actions are handled via popups.
  */
 export default async function Home() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('token');
-
-  if (token) {
-    redirect('/dashboard');
-  } else {
-    redirect('/login');
-  }
-
-  return null;
+  return <AuthLanding />;
 }

@@ -103,7 +103,7 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
       console.warn("Logout API failed, proceeding with local sign out.");
     }
     logout();
-    window.location.assign("/login");
+    window.location.assign("/");
     setOpen(false);
   };
 
