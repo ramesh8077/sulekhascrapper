@@ -47,6 +47,7 @@ export function RecentJobsTable({ jobs, serialStart = 0, onDelete }: RecentJobsT
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Job Details</th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Leads</th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Status</th>
+            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest text-center w-20">View</th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest text-center">Actions</th>
           </tr>
         </thead>
@@ -77,24 +78,31 @@ export function RecentJobsTable({ jobs, serialStart = 0, onDelete }: RecentJobsT
               <td className="px-6 py-4">
                 <Badge variant={job.status}>{job.status}</Badge>
               </td>
-              <td className="px-6 py-4">
-                <div className="flex justify-center items-center gap-1">
-                  <Link
-                    href={`/dashboard/jobs/${job.id}`}
-                    className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
-                    title="View job details"
-                    aria-label={`View details for job ${job.id}`}
-                  >
-                    <Eye className="w-4 h-4" />
-                  </Link>
+              <td className="px-6 py-4 text-center align-middle">
+                <Link
+                  href={`/dashboard/jobs/${job.id}`}
+                  className="group/view relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-100/80 bg-gradient-to-br from-indigo-50/90 via-white to-fuchsia-50/70 text-slate-500 shadow-sm transition-all duration-300 hover:border-indigo-200/90 hover:from-indigo-100/80 hover:via-indigo-50/90 hover:to-fuchsia-100/70 hover:text-indigo-600 hover:shadow-md hover:shadow-indigo-500/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2"
+                  title="View job details"
+                  aria-label={`View details for job ${job.id}`}
+                >
+                  <span className="pointer-events-none absolute inset-0 rounded-xl bg-indigo-400/0 transition-colors duration-300 group-hover/view:bg-indigo-400/5" />
+                  <Eye className="relative h-4 w-4 transition-all duration-300 group-hover/view:scale-110 group-active/view:scale-95 group-hover/view:text-indigo-600 group-hover/view:drop-shadow-[0_0_8px_rgba(99,102,241,0.45)]" />
+                </Link>
+              </td>
+              <td className="px-6 py-4 text-center align-middle">
+                <div className="flex justify-center items-center">
                   <button
                     type="button"
                     onClick={(e) => handleDelete(e, job.id)}
                     disabled={!!onDelete && deletingId === job.id}
-                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="group/del relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-rose-100/80 bg-gradient-to-br from-rose-50/85 via-white to-amber-50/60 text-slate-500 shadow-sm transition-all duration-300 hover:border-rose-200/90 hover:from-rose-100/75 hover:via-rose-50/85 hover:to-orange-100/60 hover:text-rose-600 hover:shadow-md hover:shadow-rose-500/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 disabled:hover:border-rose-100/80 disabled:hover:from-rose-50/85 disabled:hover:via-white disabled:hover:to-amber-50/60 disabled:hover:text-slate-500 disabled:hover:shadow-sm"
                     title="Delete job"
+                    aria-label={`Delete job ${job.id}`}
                   >
-                    <Trash2 className={`w-4 h-4 ${deletingId === job.id ? 'animate-pulse' : ''}`} />
+                    <span className="pointer-events-none absolute inset-0 rounded-xl bg-rose-400/0 transition-colors duration-300 group-hover/del:bg-rose-400/5 group-disabled/del:opacity-0" />
+                    <Trash2
+                      className={`relative h-4 w-4 transition-all duration-300 group-hover/del:scale-110 group-active/del:scale-95 group-hover/del:text-rose-600 ${deletingId === job.id ? "animate-pulse" : ""}`}
+                    />
                   </button>
                 </div>
               </td>

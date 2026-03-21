@@ -267,13 +267,16 @@ export default function AuthLanding({ initialMode = null }: { initialMode?: Auth
   
         {/* Badge */}
         <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-indigo-100 px-4 py-1.5 text-xs font-semibold text-indigo-700 shadow-sm animate-fade-in">
-          <Rocket className="h-4 w-4" />
-          AI Powered Lead Intelligence Platform
+          <Shield className="h-4 w-4" />
+           Lead Intelligence Platform
         </div>
   
         {/* Title */}
-        <h1 className="text-5xl font-extrabold leading-tight md:text-6xl animate-fade-in">
-          Sulekha Scrapper 🚀
+        <h1 className="flex items-center justify-center gap-3 text-5xl font-extrabold leading-tight md:text-6xl animate-fade-in">
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-500/25 md:h-12 md:w-12">
+            <Shield className="h-6 w-6 md:h-6 md:w-6" />
+          </span>
+          <span>Sulekha Scrapper</span>
         </h1>
   
         {/* Subtitle */}

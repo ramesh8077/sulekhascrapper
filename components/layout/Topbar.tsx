@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { Bell, User, Menu, LogOut, Briefcase, CheckCircle2, XCircle, Loader2, ChevronDown, Settings } from "lucide-react";
+import { Bell, User, Menu, LogOut, Briefcase, CheckCircle2, XCircle, Loader2, ChevronDown, Settings, Sparkles, Activity, Orbit } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { api } from "@/lib/api";
 
@@ -126,12 +126,23 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
         )}
 
         <div className="max-w-6xl w-full hidden sm:flex items-center -ml-7">
-          <div className="w-full py-2.5 px-4 rounded-xl border border-slate-200 bg-gradient-to-r from-slate-50 to-indigo-50/60 overflow-hidden">
+          <div className="relative w-full py-2.5 pl-4 pr-5 rounded-xl border border-indigo-100/80 bg-gradient-to-r from-slate-50 via-indigo-50/70 to-fuchsia-50/50 overflow-hidden shadow-sm">
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-36 bg-gradient-to-l from-indigo-100/30 to-transparent" />
+            <div className="pointer-events-none absolute -right-3 -top-2 h-10 w-10 rounded-full bg-indigo-400/15 blur-xl" />
+            <div className="pointer-events-none absolute -left-2 bottom-0 h-8 w-8 rounded-full bg-fuchsia-400/15 blur-lg" />
+            <div className="pointer-events-none absolute right-3 top-1.5 flex items-center gap-1.5 text-indigo-400/80">
+              <Sparkles className="h-3.5 w-3.5 animate-pulse" />
+              <Orbit className="h-3.5 w-3.5 animate-spin-slow" />
+              <Activity className="h-3.5 w-3.5 animate-float" />
+            </div>
             <p
-              className={`text-lg md:text-xl leading-tight font-bold text-slate-700 whitespace-nowrap transition-all duration-300 ${
+              className={`relative flex items-center gap-2 text-lg md:text-xl leading-tight font-bold text-slate-700 whitespace-nowrap transition-all duration-300 ${
                 quoteVisible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-1"
               }`}
             >
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-indigo-200/80 bg-white/80 text-indigo-500 shadow-sm">
+                <Sparkles className="h-3.5 w-3.5 animate-pulse" />
+              </span>
               {quoteParts[0]}
               <span className="text-indigo-600 font-semibold">{activeQuote.accent}</span>
               {quoteParts[1]}
@@ -145,18 +156,26 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
           <button
             type="button"
             onClick={() => setNotifOpen((o) => !o)}
-            className={`p-2 rounded-lg transition-colors relative ${notifOpen ? "bg-indigo-50 text-indigo-600" : "text-slate-500 hover:bg-slate-50"}`}
+            className={`group relative inline-flex h-10 w-10 items-center justify-center rounded-xl border transition-all duration-300 ${
+              notifOpen
+                ? "border-indigo-200 bg-gradient-to-br from-indigo-50 to-fuchsia-50/80 text-indigo-600 shadow-sm shadow-indigo-500/15"
+                : "border-slate-200/80 bg-white text-slate-500 shadow-sm hover:border-indigo-200 hover:bg-gradient-to-br hover:from-slate-50 hover:to-indigo-50/70 hover:text-indigo-600 hover:shadow-md hover:shadow-indigo-500/10"
+            }`}
             aria-expanded={notifOpen}
             aria-haspopup="true"
           >
-            <Bell className="w-5 h-5" />
+            <span className="pointer-events-none absolute inset-0 rounded-xl bg-indigo-400/0 transition-colors duration-300 group-hover:bg-indigo-400/5" />
+            <Bell className={`relative h-5 w-5 transition-transform duration-300 ${notifOpen ? "scale-105" : "group-hover:scale-105"}`} />
             {recentJobs.some((j) => j.status === "running") && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-indigo-500 rounded-full border-2 border-white animate-pulse" />
+              <>
+                <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 animate-pulse" />
+                <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-emerald-400/60 animate-ping" />
+              </>
             )}
           </button>
           {notifOpen && (
             <div
-              className="absolute right-0 top-full mt-2 w-80 max-h-[360px] bg-white rounded-xl border border-slate-200 shadow-lg z-50 animate-in fade-in slide-in-from-top-2 duration-200 flex flex-col"
+              className="absolute right-0 top-full z-50 mt-2 flex max-h-[360px] w-80 flex-col overflow-hidden rounded-2xl border border-indigo-100/80 bg-gradient-to-b from-white via-white to-indigo-50/35 shadow-xl shadow-indigo-500/10 animate-in fade-in slide-in-from-top-2 duration-200"
               role="dialog"
               aria-label="Notifications"
             >

@@ -74,7 +74,7 @@ export function ExportButton({
   };
 
   return (
-    <div className="relative">
+    <div className="relative flex w-full min-w-0 justify-end sm:w-auto">
       <button
         type="button"
         disabled={disabled}
@@ -86,26 +86,27 @@ export function ExportButton({
               : `Export ${selectedKeys.length} selected lead(s)`
         }
         onClick={() => !disabled && setOpen(!open)}
-        className={`px-5 py-2.5 border rounded-xl font-bold flex items-center gap-2 transition-all shadow-sm ${
+        className={`group min-h-[42px] px-5 py-2.5 border rounded-xl font-semibold inline-flex items-center justify-center gap-2 transition-all ${
           disabled
             ? "bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed"
-            : "bg-white border-slate-200 text-slate-700 hover:border-indigo-500 hover:text-indigo-600"
+            : "relative overflow-hidden border-transparent bg-gradient-to-r from-indigo-600 to-indigo-500 text-white shadow-lg hover:shadow-indigo-500/40"
         }`}
       >
-        <Download className="w-4 h-4" />
-        {exporting ? "Exporting…" : exportAllFromDb ? "Export" : "Export"}
+        {!disabled && <span className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition" />}
+        <Download className="relative z-10 w-4 h-4" />
+        <span className="relative z-10">{exporting ? "Exporting…" : exportAllFromDb ? "Export" : "Export"}</span>
         {/* {!disabled && (
           <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg">
             {exportAllFromDb ? "All" : selectedKeys.length}
           </span>
         )} */}
         <ChevronDown
-          className={`w-4 h-4 transition-transform ${open ? "rotate-180" : ""}`}
+          className={`relative z-10 w-4 h-4 transition-transform ${open ? "rotate-180" : ""}`}
         />
       </button>
 
       {open && !disabled && (
-        <div className="absolute right-0 mt-2 w-52 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div className="absolute right-0 top-full z-50 mt-2 w-52 rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
           <button
             type="button"
             disabled={exporting}

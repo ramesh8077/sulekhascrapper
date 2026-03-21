@@ -2,8 +2,8 @@
 
 import { useRef, useEffect, useState } from "react";
 import { SulekhaLead } from "@/types";
-import { Copy, MapPin, Tag, Check } from "lucide-react";
-import { Badge } from "@/components/ui/Badge";
+import { Copy, MapPin, Tag, Check, Eye } from "lucide-react";
+import { LeadDetailModal } from "@/components/data-explorer/LeadDetailModal";
 
 interface LeadsTableProps {
   leads: SulekhaLead[];
@@ -30,6 +30,7 @@ export function LeadsTable({
   onToggleAllVisible,
 }: LeadsTableProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [viewingLead, setViewingLead] = useState<SulekhaLead | null>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
 
   const pageKeys = leads.map((l) => l.unique_key);
@@ -101,6 +102,7 @@ export function LeadsTable({
 
   return (
     <div className="overflow-x-auto">
+      <LeadDetailModal lead={viewingLead} onClose={() => setViewingLead(null)} />
       <table className="w-full text-left border-collapse">
         <thead className="bg-slate-50/80 border-b border-slate-200 sticky top-0 z-20 backdrop-blur-md">
           <tr>
@@ -126,6 +128,9 @@ export function LeadsTable({
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Category</th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Rating</th>
             <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Reviews</th>
+            <th className="px-4 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest w-20 text-center">
+              View
+            </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -220,6 +225,22 @@ export function LeadsTable({
                 <span className="text-xs text-slate-600">
                   {formatReviewsCount(lead.reviews_count)}
                 </span>
+              </td>
+              <td className="px-4 py-4 text-center align-middle">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setViewingLead(lead);
+                  }}
+                  className="group/view relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-100/80 bg-gradient-to-br from-indigo-50/90 via-white to-fuchsia-50/70 text-slate-500 shadow-sm transition-all duration-300 hover:border-indigo-200/90 hover:from-indigo-100/80 hover:via-indigo-50/90 hover:to-fuchsia-100/70 hover:text-indigo-600 hover:shadow-md hover:shadow-indigo-500/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2"
+                  title="View full record"
+                  aria-label={`View full record for ${lead.business || "lead"}`}
+                >
+                  <span className="pointer-events-none absolute inset-0 rounded-xl bg-indigo-400/0 group-hover/view:bg-indigo-400/5 transition-colors duration-300" />
+                  <Eye className="relative h-4 w-4 transition-all duration-300 group-hover/view:scale-110 group-active/view:scale-95 group-hover/view:text-indigo-600 group-hover/view:drop-shadow-[0_0_8px_rgba(99,102,241,0.45)]" />
+                </button>
               </td>
             </tr>
           ))}

@@ -79,8 +79,8 @@ export default function DataExplorerPage() {
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
 
       {/* HEADER */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
-        <div>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
+        <div className="min-w-0 flex-1">
           <h1 className="text-3xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
             <span className="p-2 rounded-xl bg-indigo-100">
               <Database className="w-7 h-7 text-indigo-600" />
@@ -96,7 +96,7 @@ export default function DataExplorerPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center justify-end sm:justify-end">
           <ExportButton
             selectedKeys={selectedKeys}
             exportAllFromDb={exportAllFromDb}
