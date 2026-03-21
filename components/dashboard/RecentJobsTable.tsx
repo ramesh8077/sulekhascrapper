@@ -8,13 +8,14 @@ import { useState } from "react";
 
 interface RecentJobsTableProps {
   jobs: ScrapeJob[];
+  serialStart?: number;
   onDelete?: (jobId: number) => void | Promise<void>;
 }
 
 /**
  * [UI] Table component for displaying recent scraping jobs.
  */
-export function RecentJobsTable({ jobs, onDelete }: RecentJobsTableProps) {
+export function RecentJobsTable({ jobs, serialStart = 0, onDelete }: RecentJobsTableProps) {
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const handleDelete = async (e: React.MouseEvent, jobId: number) => {
@@ -56,7 +57,7 @@ export function RecentJobsTable({ jobs, onDelete }: RecentJobsTableProps) {
               className="group bg-transparent transition-all duration-500 ease-out hover:bg-gradient-to-r hover:from-indigo-100/85 hover:via-fuchsia-100/80 hover:to-pink-100/85 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.85),inset_0_-1px_0_rgba(99,102,241,0.18)]"
             >
               <td className="px-6 py-4 text-slate-500 font-medium tabular-nums">
-                {index + 1}
+                {serialStart + index + 1}
               </td>
               <td className="px-6 py-4">
                 <div className="flex flex-col">
