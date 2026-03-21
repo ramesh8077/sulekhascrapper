@@ -101,6 +101,17 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
         </div>
       </div>
   
+      {/* Forgot Password Link */}
+      <div className="flex justify-end -mt-2">
+        <button
+          type="button"
+          onClick={() => router.push("/forgot-password")}
+          className="text-xs font-bold text-indigo-600 hover:text-indigo-500 transition-all hover:underline underline-offset-4"
+        >
+          Forgot Password?
+        </button>
+      </div>
+  
       {/* Button */}
       <button
         type="submit"

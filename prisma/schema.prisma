@@ -80,7 +80,8 @@ model VerificationToken {
   expires DateTime
   action  TokenAction
 
-  @@unique([email, token])
+  @@unique([email, token], name: "email_token")
+  @@unique([email, action], name: "email_action")
   @@map("verification_tokens")
 }
 
