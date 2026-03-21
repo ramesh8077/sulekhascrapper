@@ -12,6 +12,8 @@ interface ExportButtonProps {
   /** Current filters for "export all" (category, city/pin_code) */
   category?: string;
   city?: string;
+  /** Specific job ID to filter by when exporting all from DB */
+  jobId?: string | number;
 }
 
 /**
@@ -23,6 +25,7 @@ export function ExportButton({
   excludedKeys = [],
   category,
   city,
+  jobId,
 }: ExportButtonProps) {
   const [open, setOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -43,6 +46,7 @@ export function ExportButton({
         body.excludeKeys = excludedKeys;
         if (category?.trim()) body.category = category.trim();
         if (city?.trim()) body.pin_code = city.trim();
+        if (jobId) body.job_id = jobId;
       } else {
         body.keys = selectedKeys;
       }

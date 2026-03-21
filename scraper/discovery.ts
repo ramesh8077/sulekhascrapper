@@ -1,9 +1,10 @@
 import axios from 'axios';
-import { chromium } from 'playwright';
+import { chromium, Page } from 'playwright';
 import { addUrlsToQueue } from './urlQueue';
 import { pool } from '../lib/mysqlPool';
 import { CONFIG } from '../config';
 import { isJobActive } from './utils';
+import pLimit from 'p-limit';
 
 const UA = {
   headers: {
@@ -14,6 +15,37 @@ const UA = {
   },
   timeout: 30000
 };
+
+/**
+ * Dismiss common Sulekha popups that block interaction.
+ */
+async function dismissPopups(page: Page) {
+  try {
+    const popupSelectors = [
+      'button.close', 
+      '.modal-header .close', 
+      'i.close-popup', 
+      '.sd-dialog .close', 
+      '.sd-dialog-close',
+      '#stoptune .close',
+      '.lead-form-container .close',
+      'button:has-text("No thanks")',
+      'button:has-text("Skip")',
+      '[class*="close"]'
+    ];
+
+    for (const selector of popupSelectors) {
+      const btn = await page.$(selector);
+      if (btn && await btn.isVisible()) {
+        console.log(`[Discovery] Dismissing popup with selector: ${selector}`);
+        await btn.click({ force: true });
+        await page.waitForTimeout(500);
+      }
+    }
+  } catch (err) {
+    // Ignore popup dismissal errors
+  }
+}
 
 async function getCityId(cityName: string): Promise<{ cityId: number; citySlug: string } | null> {
   const cleanName = cityName.trim();
@@ -111,31 +143,38 @@ async function extractProfilesFromListing(
 
   try {
     const page = await context.newPage();
+    console.log(`[Discovery] Navigating to: ${listingUrl}`);
     await page.goto(listingUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(2000);
+    await dismissPopups(page);
 
-    let links = await page.evaluate(() => {
-      return Array.from(document.querySelectorAll('a[href*="/profile/"], a[href*="contact-address"]'))
-        .map(a => (a as HTMLAnchorElement).href)
-        .filter(href => !href.includes('list-your-business') && !href.includes('collateral'));
-    });
+    const getLinks = async () => {
+      return await page.evaluate(() => {
+        return Array.from(document.querySelectorAll('a[href*="/profile/"], a[href*="contact-address"]'))
+          .map(a => (a as HTMLAnchorElement).href)
+          .filter(href => !href.includes('list-your-business') && !href.includes('collateral'));
+      });
+    };
 
-    links.forEach(link => { if (allProfileUrls.size < limit) allProfileUrls.add(link); });
+    let links = await getLinks();
+    links.forEach((link: string) => { if (allProfileUrls.size < limit) allProfileUrls.add(link); });
 
-    const firstBatch = Array.from(allProfileUrls);
-    if (firstBatch.length > 0) {
+    if (allProfileUrls.size > 0) {
+      const firstBatch = Array.from(allProfileUrls);
       await addUrlsToQueue(firstBatch, false, category);
       firstBatch.forEach(u => queuedUrls.add(u));
-      console.log(`[Discovery] Queued first batch: ${firstBatch.length} profiles from ${listingUrl}`);
+      console.log(`[Discovery] Queued initial batch: ${firstBatch.length} profiles from ${listingUrl.split('/').pop()}`);
     }
 
     let clickCount = 0;
     const maxClicks = Math.ceil(limit / 10);
+    let consecutiveNoResults = 0;
 
     while (clickCount < maxClicks && allProfileUrls.size < limit) {
-      if (jobId && !await isJobActive(jobId)) {
-        break;
-      }
+      if (jobId && !await isJobActive(jobId)) break;
+
+      // Periodic popup dismissal every 5 clicks or if suspiciously slow
+      if (clickCount % 5 === 0) await dismissPopups(page);
 
       const viewMoreBtn = await page.$(
         'a:has-text("View More"), button:has-text("View More"), ' +
@@ -145,22 +184,32 @@ async function extractProfilesFromListing(
         '[id*="viewmore"], [id*="loadmore"], [class*="viewmore"], [class*="loadmore"]'
       );
 
-      if (!viewMoreBtn) break;
+      if (!viewMoreBtn || !(await viewMoreBtn.isVisible())) {
+        // Try scrolling to bottom to trigger lazy view-more
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        await page.waitForTimeout(1000);
+        const retryBtn = await page.$('a:has-text("View More"), button:has-text("View More"), .view-more, .load-more');
+        if (!retryBtn) break;
+      }
 
       try {
-        await viewMoreBtn.scrollIntoViewIfNeeded();
-        await viewMoreBtn.click();
+        await viewMoreBtn!.scrollIntoViewIfNeeded();
+        await viewMoreBtn!.click({ timeout: 5000 });
         clickCount++;
-        await page.waitForTimeout(1000 + Math.random() * 500);
-      } catch { break; }
+        
+        // Fast wait: wait for new content or a short timeout
+        await page.waitForTimeout(800 + Math.random() * 400);
+      } catch (err) {
+        console.warn(`[Discovery] Click failed, might be blocked by popup. Dismissing and retrying...`);
+        await dismissPopups(page);
+        consecutiveNoResults++;
+        if (consecutiveNoResults > 3) break;
+        continue;
+      }
 
-      links = await page.evaluate(() => {
-        return Array.from(document.querySelectorAll('a[href*="/profile/"]'))
-          .map(a => (a as HTMLAnchorElement).href);
-      });
-
+      links = await getLinks();
       const newUrls: string[] = [];
-      links.forEach(link => {
+      links.forEach((link: string) => {
         if (!queuedUrls.has(link) && allProfileUrls.size < limit) {
           allProfileUrls.add(link);
           newUrls.push(link);
@@ -170,6 +219,13 @@ async function extractProfilesFromListing(
       if (newUrls.length > 0) {
         await addUrlsToQueue(newUrls, false, category);
         newUrls.forEach(u => queuedUrls.add(u));
+        consecutiveNoResults = 0;
+        if (clickCount % 5 === 0 || allProfileUrls.size >= limit) {
+          console.log(`[Discovery] Progress: ${allProfileUrls.size}/${limit} URLs found (Clicks: ${clickCount})`);
+        }
+      } else {
+        consecutiveNoResults++;
+        if (consecutiveNoResults > 5) break;
       }
     }
 
@@ -197,35 +253,31 @@ async function discoverWithApi(keyword: string, location: string, leadsLimit: nu
     return [];
   }
 
-  console.log(`[Discovery] Sabse pehle search suggestions fetch ho gayi hain (${suggestions.length}).`);
-  console.log(`[Discovery] Ab ek-ek karke suggestions select karenge (Sequential processing).`);
+  console.log(`[Discovery] Suggestions fetched: ${suggestions.length}. Processing with concurrency 2...`);
 
   const allProfiles: Set<string> = new Set();
-  const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+  const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] });
+  const limitProcessor = pLimit(2); // Process 2 suggestions at once
 
   try {
-    let index = 1;
-    for (const suggestion of suggestions) {
-      if (allProfiles.size >= urlLimit) break;
+    const tasks = suggestions.map((suggestion, index) => limitProcessor(async () => {
+      if (allProfiles.size >= urlLimit) return;
 
-      if (jobId && !await isJobActive(jobId)) {
-        console.log(`[Discovery] Job ${jobId} is no longer active. Stopping discovery.`);
-        break;
-      }
+      if (jobId && !await isJobActive(jobId)) return;
 
       const listingUrl = suggestion.url;
       const listingCategory = extractCategoryFromUrl(listingUrl);
       
-      console.log(`\n[Discovery] STEP ${index}: SELECTING SUGGESTION -> ${suggestion.title}`);
-      console.log(`[Discovery] Pahla suggest select karna hai, phir doosra... (Status: ${index}/${suggestions.length})`);
+      console.log(`[Discovery] Suggestion ${index + 1}/${suggestions.length}: ${suggestion.title}`);
 
       const remaining = urlLimit - allProfiles.size;
-      const profiles = await extractProfilesFromListing(listingUrl, remaining, browser, jobId, listingCategory || undefined);
-      profiles.forEach(url => allProfiles.add(url));
+      if (remaining <= 0) return;
 
-      index++;
-      await new Promise(r => setTimeout(r, 2000));
-    }
+      const profiles = await extractProfilesFromListing(listingUrl, Math.min(remaining, 500), browser, jobId, listingCategory || undefined);
+      profiles.forEach(url => allProfiles.add(url));
+    }));
+
+    await Promise.all(tasks);
   } finally {
     await browser.close();
   }

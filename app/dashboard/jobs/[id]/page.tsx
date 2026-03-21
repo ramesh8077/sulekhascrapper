@@ -8,11 +8,18 @@ import {
   Activity, 
   Clock, 
   ArrowLeft,
-  XCircle
+  XCircle,
+  Database,
+  Search
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { JobProgress, ScrapeJob } from "@/types";
+import { JobProgress, ScrapeJob, SulekhaLead } from "@/types";
+import { LeadsTable } from "@/components/data-explorer/LeadsTable";
+import { Pagination } from "@/components/ui/Pagination";
+import { ExportButton } from "@/components/data-explorer/ExportButton";
+
+const LEADS_PAGE_SIZE = 10;
 
 /**
  * [UI] Job Details & Real-time Progress page.
@@ -20,11 +27,24 @@ import { JobProgress, ScrapeJob } from "@/types";
 export default function JobDetailsPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
   const params = use(paramsPromise);
   const router = useRouter();
+  
+  // Job & Progress State
   const [progress, setProgress] = useState<JobProgress | null>(null);
   const [job, setJob] = useState<ScrapeJob | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [killing, setKilling] = useState(false);
+
+  // Leads State
+  const [leads, setLeads] = useState<SulekhaLead[]>([]);
+  const [leadsTotal, setLeadsTotal] = useState(0);
+  const [leadsPage, setLeadsPage] = useState(1);
+  const [leadsLoading, setLeadsLoading] = useState(false);
+
+  // Selection Logic
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const [selectedViaAll, setSelectedViaAll] = useState(false);
+  const [excludedKeys, setExcludedKeys] = useState<string[]>([]);
 
   const fetchProgress = async () => {
     try {
@@ -42,6 +62,49 @@ export default function JobDetailsPage({ params: paramsPromise }: { params: Prom
     }
   };
 
+  const fetchLeads = async () => {
+    setLeadsLoading(true);
+    try {
+      const resp = await api.get(`/jobs/${params.id}/leads?page=${leadsPage}&size=${LEADS_PAGE_SIZE}`);
+      setLeads(resp.data.leads);
+      setLeadsTotal(resp.data.total);
+    } catch (e) {
+      console.error("Failed to fetch leads:", e);
+    } finally {
+      setLeadsLoading(false);
+    }
+  };
+
+  // Selection Handlers
+  const toggleKey = (uniqueKey: string) => {
+    if (selectedViaAll) {
+      setExcludedKeys((prev) =>
+        prev.includes(uniqueKey)
+          ? prev.filter((k) => k !== uniqueKey)
+          : [...prev, uniqueKey]
+      );
+      return;
+    }
+    setSelectedKeys((prev) =>
+      prev.includes(uniqueKey)
+        ? prev.filter((k) => k !== uniqueKey)
+        : [...prev, uniqueKey]
+    );
+  };
+
+  const toggleAllVisible = () => {
+    if (selectedViaAll) {
+      setSelectedViaAll(false);
+      setSelectedKeys([]);
+      setExcludedKeys([]);
+      return;
+    }
+    setSelectedViaAll(true);
+    setExcludedKeys([]);
+    const pageKeys = leads.map((l) => l.unique_key);
+    setSelectedKeys((prev) => [...new Set([...prev, ...pageKeys])]);
+  };
+
   const handleKillProcess = async () => {
     setKilling(true);
     try {
@@ -55,9 +118,13 @@ export default function JobDetailsPage({ params: paramsPromise }: { params: Prom
 
   useEffect(() => {
     fetchProgress();
-    const interval = setInterval(fetchProgress, 5000); // Poll every 5s
+    const interval = setInterval(fetchProgress, 5000); // Poll progress every 5s
     return () => clearInterval(interval);
   }, [params.id]);
+
+  useEffect(() => {
+    fetchLeads();
+  }, [params.id, leadsPage]);
 
   if (loading) return <div className="flex justify-center py-20"><Spinner className="w-10 h-10 text-indigo-600" /></div>;
   if (error || !progress || !job) return <div className="text-center py-20 text-rose-500 font-bold">Failed to load job progress.</div>;
@@ -75,6 +142,7 @@ export default function JobDetailsPage({ params: paramsPromise }: { params: Prom
   const remainingUrls = Math.max(safeTotal - safeProcessed, 0);
   const etaMinutes = isCompleted ? 0 : Math.max(progress.eta_minutes || 0, 0);
   const successRate = safeProcessed > 0 ? (progress.leads_collected / safeProcessed) * 100 : 0;
+  
   const statusDescription =
     effectiveStatus === "completed"
       ? "Extraction finished successfully."
@@ -87,15 +155,16 @@ export default function JobDetailsPage({ params: paramsPromise }: { params: Prom
             : "This job is not active.";
 
   return (
-    <div className="max-w-4xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <Link 
         href="/dashboard/jobs"
-        className="text-slate-500 hover:text-indigo-600 flex items-center gap-1 mb-6 transition-colors group"
+        className="text-slate-500 hover:text-indigo-600 flex items-center gap-1 mb-2 transition-colors group w-fit"
       >
         <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
         Back to Jobs
       </Link>
 
+      {/* JOB SUMMARY CARD */}
       <div className="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden">
         {/* Header section with status */}
         <div className="p-8 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -178,16 +247,16 @@ export default function JobDetailsPage({ params: paramsPromise }: { params: Prom
             </div>
           </div>
 
-          <div className="pt-8 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="pt-8 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60">
               <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Campaign</p>
-              <p className="text-sm font-semibold text-slate-900 mt-1">
-                {job.campaign_name || "Untitled Campaign"}
+              <p className="text-sm font-semibold text-slate-900 mt-1 line-clamp-1" title={job.campaign_name || ""}>
+                {job.campaign_name || "Untitled"}
               </p>
             </div>
             <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60">
               <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Category</p>
-              <p className="text-sm font-semibold text-slate-900 mt-1">
+              <p className="text-sm font-semibold text-slate-900 mt-1 line-clamp-1" title={job.keyword || ""}>
                 {job.keyword || "N/A"}
               </p>
             </div>
@@ -198,15 +267,87 @@ export default function JobDetailsPage({ params: paramsPromise }: { params: Prom
               </p>
             </div>
             <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60">
-              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Target profiles</p>
+              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Limit</p>
               <p className="text-sm font-semibold text-slate-900 mt-1">
-                {safeTotal.toLocaleString()}
+                {job.leads_limit.toLocaleString()} leads
               </p>
             </div>
           </div>
         </div>
       </div>
+
+      {/* LEADS COLLECTED SECTION */}
+      <div className="space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+              <Database className="w-5 h-5 text-indigo-500" />
+              Leads Generated
+              {leadsTotal > 0 && (
+                <span className="ml-2 px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-600 text-xs font-bold">
+                  {leadsTotal} total
+                </span>
+              )}
+            </h2>
+            
+            <div className="flex items-center gap-2">
+               {leadsLoading && <Spinner className="w-4 h-4 text-indigo-500" />}
+               {!isTerminal && <span className="text-[10px] font-bold text-slate-400 uppercase animate-pulse">Live Updating...</span>}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <ExportButton
+              selectedKeys={selectedKeys}
+              exportAllFromDb={selectedViaAll}
+              excludedKeys={excludedKeys}
+              jobId={params.id}
+            />
+          </div>
+        </div>
+
+        <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-slate-200 shadow-lg overflow-hidden relative min-h-[400px]">
+          {/* Top gradient bar */}
+          <div className="h-1 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
+
+          {leadsLoading && leads.length === 0 ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white/50 backdrop-blur-sm z-10">
+              <Spinner className="w-8 h-8 text-indigo-600" />
+              <p className="text-sm text-slate-500 font-medium">Fetching job leads...</p>
+            </div>
+          ) : leads.length > 0 ? (
+            <>
+              <LeadsTable
+                leads={leads}
+                serialStart={(leadsPage - 1) * LEADS_PAGE_SIZE}
+                selectedKeys={selectedKeys}
+                selectedViaAll={selectedViaAll}
+                excludedKeys={excludedKeys}
+                onToggleKey={toggleKey}
+                onToggleAllVisible={toggleAllVisible}
+              />
+              
+              {leadsTotal > LEADS_PAGE_SIZE && (
+                <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex justify-end">
+                  <Pagination
+                    current={leadsPage}
+                    total={Math.ceil(leadsTotal / LEADS_PAGE_SIZE)}
+                    onChange={setLeadsPage}
+                  />
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-32 text-slate-400">
+               <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mb-4 border border-dashed border-slate-200">
+                 <Search className="w-10 h-10 opacity-20" />
+               </div>
+               <p className="text-lg font-bold text-slate-600">No leads collected yet</p>
+               <p className="text-sm mt-1">This job hasn't discovered any profile matches yet.</p>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
-  
 }
