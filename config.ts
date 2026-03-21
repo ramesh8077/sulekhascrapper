@@ -21,7 +21,7 @@ export const CONFIG = {
     database: process.env.DB_NAME || 'sulekha_scraper',
     port: parseInt(process.env.DB_PORT || '3306'),
     waitForConnections: true,
-    connectionLimit: 10, // Reduced from 50 to avoid overloading remote DB
+    connectionLimit: 50, // Increased from 10 to handle parallel dashboard & scraper requests
     queueLimit: 0,
     enableKeepAlive: true,
     keepAliveInitialDelay: 10000,
@@ -84,5 +84,14 @@ export const CONFIG = {
   PATHS: {
     urlsFile: 'urls.txt',
     manualReviewLog: 'logs/manual_review.txt',
+  },
+
+  // Email Configuration (SMTP)
+  MAIL: {
+    host: process.env.MAIL_HOST || 'smtp.gmail.com',
+    port: parseInt(process.env.MAIL_PORT || '587'),
+    user: process.env.MAIL_USER || '', // Gmail address
+    pass: process.env.MAIL_PASS || '', // Gmail App Password
+    from: process.env.MAIL_FROM || '"Sulekha Scraper" <noreply@sulekha.com>',
   }
 };

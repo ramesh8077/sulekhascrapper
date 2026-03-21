@@ -203,7 +203,7 @@ export default function JobDetailsPage({ params: paramsPromise }: { params: Prom
 
   const extractionStats = [
     {
-      label: "Processed",
+      label: "Processed Profile",
       value: safeProcessed,
       icon: BarChart3,
       chip: "bg-indigo-500/12 text-indigo-600 ring-indigo-500/15",
@@ -215,7 +215,7 @@ export default function JobDetailsPage({ params: paramsPromise }: { params: Prom
       chip: "bg-emerald-500/12 text-emerald-700 ring-emerald-500/15",
     },
     {
-      label: "Remaining",
+      label: "Remaining Profile",
       value: remainingUrls,
       icon: Hourglass,
       chip: "bg-rose-500/12 text-rose-700 ring-rose-500/15",

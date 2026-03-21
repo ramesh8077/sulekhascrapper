@@ -1,6 +1,7 @@
 import { esClient } from './esClient';
 import { CONFIG } from '../config';
 import { pool } from './mysqlPool';
+import { redis } from './redisClient';
 
 /**
  * [ES-5] Elasticsearch Search & Analytics Functions.
@@ -47,7 +48,8 @@ function extractCityFromAddress(address?: string | null): string | null {
 }
 
 async function getTopCitiesFromMySQL(limit: number = 8) {
-  const [rows]: any = await pool.query('SELECT address FROM sulekha_leads WHERE address IS NOT NULL');
+  // [PERF] Limit to last 5000 rows to avoid memory/CPU explosion if table is huge
+  const [rows]: any = await pool.query('SELECT address FROM sulekha_leads WHERE address IS NOT NULL ORDER BY scraped_at DESC LIMIT 5000');
   const counts = new Map<string, number>();
 
   for (const row of rows) {
@@ -260,7 +262,16 @@ export async function searchLeads(
  * Gets analytics aggregations from ES.
  */
 export async function getAnalytics() {
+  const cacheKey = 'analytics:charts';
   try {
+    const cached = await redis.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+  } catch (e) {
+    console.warn('[REDIS] Cache read failed');
+  }
+
+  const result = await (async () => {
+    try {
     let body: any = null;
     let lastError: unknown = null;
     const categoryFields = getCategoryAggFields();
@@ -387,6 +398,14 @@ export async function getAnalytics() {
       total_leads: total[0].total,
     };
   }
+  })();
+
+  try {
+    await redis.set(cacheKey, JSON.stringify(result), 'EX', 300); // 5 mins cache
+  } catch (e) {
+    console.warn('[REDIS] Cache write failed');
+  }
+  return result;
 }
 
 /**
@@ -424,7 +443,16 @@ export async function suggestBusiness(prefix: string) {
  * Gets high-level stats quickly from Elasticsearch.
  */
 export async function getQuickStats() {
+  const cacheKey = 'analytics:quickstats';
   try {
+    const cached = await redis.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+  } catch (e) {
+    console.warn('[REDIS] Cache read failed');
+  }
+
+  const result = await (async () => {
+    try {
     const today = new Date().toISOString().slice(0, 10);
     const startOfToday = `${today} 00:00:00`;
     let body: any = null;
@@ -513,4 +541,12 @@ export async function getQuickStats() {
       top_pin_code: topPinResult[0]?.pin_code || 'N/A'
     };
   }
+  })();
+
+  try {
+    await redis.set(cacheKey, JSON.stringify(result), 'EX', 60); // 1 min cache for quick stats
+  } catch (e) {
+    console.warn('[REDIS] Cache write failed');
+  }
+  return result;
 }
