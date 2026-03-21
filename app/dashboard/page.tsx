@@ -19,6 +19,7 @@ import {
   CheckCircle2,
   LoaderCircle,
   X,
+  XCircle,
   Tag,
   PieChart,
   BarChart,
@@ -107,7 +108,7 @@ export default function DashboardPage() {
       </div>
 
       {/* KPI SECTION */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-6">
         <div className="hover:scale-[1.02] transition-transform duration-300">
           <KpiCard
             title="Total Leads"
@@ -120,7 +121,7 @@ export default function DashboardPage() {
 
         <div className="hover:scale-[1.02] transition-transform duration-300">
           <KpiCard
-            title="Today Campaign Leads"
+            title="Today Leads"
             value={(stats?.leads_today ?? 0).toLocaleString()}
             icon={Target}
             color="emerald"
@@ -143,6 +144,15 @@ export default function DashboardPage() {
             value={(stats?.active_jobs ?? 0).toLocaleString()}
             icon={LoaderCircle}
             color="amber"
+          />
+        </div>
+
+        <div className="hover:scale-[1.02] transition-transform duration-300">
+          <KpiCard
+            title="Failed Jobs"
+            value={(stats?.failed_jobs ?? 0).toLocaleString()}
+            icon={XCircle}
+            color="rose"
           />
         </div>
       </div>

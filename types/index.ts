@@ -49,6 +49,7 @@ export interface AnalyticsStats {
   leads_today: number;
   active_jobs: number;
   completed_jobs: number;
+  failed_jobs: number;
 }
 
 export interface ChartData {

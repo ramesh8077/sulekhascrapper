@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
-  BarChart3,
   Briefcase,
   Shield,
   LogOut,
@@ -12,6 +11,7 @@ import {
   Settings,
   Bot,
   X,
+  Layers,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
@@ -21,6 +21,7 @@ const navItems = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "Data Explorer", href: "/dashboard/data-explorer", icon: Database },
   { name: "Scraping Jobs", href: "/dashboard/jobs", icon: Briefcase },
+  { name: "Services", href: "/dashboard/services", icon: Layers },
   { name: "Settings", href: "/dashboard/settings", icon: Settings },
 ];
 
