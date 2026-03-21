@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { X, MapPin, Tag } from "lucide-react";
+import { X, MapPin, Tag, Loader2 } from "lucide-react";
 import { createPortal } from "react-dom";
+import { api } from "@/lib/api";
 
 interface FilterPopupProps {
   open: boolean;
@@ -19,7 +20,13 @@ export function FilterPopup({ open, onClose, category, city, onApply }: FilterPo
   const [localCategory, setLocalCategory] = useState(category);
   const [localCity, setLocalCity] = useState(city);
   const [mounted, setMounted] = useState(false);
+  const [catSuggestions, setCatSuggestions] = useState<string[]>([]);
+  const [citySuggestions, setCitySuggestions] = useState<string[]>([]);
+  const [loadingSuggestions, setLoadingSuggestions] = useState<"category" | "city" | null>(null);
+  
   const overlayRef = useRef<HTMLDivElement>(null);
+  const catRef = useRef<HTMLDivElement>(null);
+  const cityRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -38,6 +45,64 @@ export function FilterPopup({ open, onClose, category, city, onApply }: FilterPo
     if (open) document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
   }, [open, onClose]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (catRef.current && !catRef.current.contains(e.target as Node)) {
+        setCatSuggestions([]);
+      }
+      if (cityRef.current && !cityRef.current.contains(e.target as Node)) {
+        setCitySuggestions([]);
+      }
+    };
+    if (open) document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [open]);
+
+  // Debounced fetch for suggestions
+  useEffect(() => {
+    const q = localCategory.trim();
+    if (q.length < 2 || q === category) {
+      setCatSuggestions([]);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setLoadingSuggestions("category");
+      try {
+        const resp = await api.get("/leads/filter-suggest", { params: { type: "category", q } });
+        setCatSuggestions(resp.data || []);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoadingSuggestions(null);
+      }
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [localCategory]);
+
+  useEffect(() => {
+    const q = localCity.trim();
+    if (q.length < 2 || q === city) {
+      setCitySuggestions([]);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setLoadingSuggestions("city");
+      try {
+        const resp = await api.get("/leads/filter-suggest", { params: { type: "city", q } });
+        setCitySuggestions(resp.data || []);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoadingSuggestions(null);
+      }
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [localCity]);
 
   if (!open || !mounted) return null;
 
@@ -88,32 +153,74 @@ export function FilterPopup({ open, onClose, category, city, onApply }: FilterPo
             <label className="block text-sm font-medium text-slate-700 mb-2">
               Category
             </label>
-            <div className="relative">
+            <div className="relative" ref={catRef}>
               <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <input
-                type="text"
-                value={localCategory}
-                onChange={(e) => setLocalCategory(e.target.value)}
-                placeholder="e.g. Packers and Movers"
-                className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-              />
-            </div>
-          </div>
+                <input
+                  type="text"
+                  value={localCategory}
+                  onChange={(e) => setLocalCategory(e.target.value)}
+                  placeholder="e.g. Packers and Movers"
+                  className="w-full pl-9 pr-8 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                />
+                {loadingSuggestions === "category" && (
+                  <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 animate-spin" />
+                )}
 
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">
-              City / Location
-            </label>
-            <div className="relative">
-              <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <input
-                type="text"
-                value={localCity}
-                onChange={(e) => setLocalCity(e.target.value)}
-                placeholder="e.g. Bangalore, Mumbai"
-                className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-              />
+                {catSuggestions.length > 0 && (
+                  <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white border border-slate-200 rounded-lg shadow-xl py-1 max-h-48 overflow-y-auto animate-in fade-in slide-in-from-top-1 duration-150">
+                    {catSuggestions.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => {
+                          setLocalCategory(s);
+                          setCatSuggestions([]);
+                        }}
+                        className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
+
+            <div className="relative">
+              <label className="block text-sm font-medium text-slate-700 mb-2">
+                City / Location
+              </label>
+              <div className="relative" ref={cityRef}>
+                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={localCity}
+                  onChange={(e) => setLocalCity(e.target.value)}
+                  placeholder="e.g. Bangalore, Mumbai"
+                  className="w-full pl-9 pr-8 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                />
+                {loadingSuggestions === "city" && (
+                  <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 animate-spin" />
+                )}
+
+                {citySuggestions.length > 0 && (
+                  <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white border border-slate-200 rounded-lg shadow-xl py-1 max-h-48 overflow-y-auto animate-in fade-in slide-in-from-top-1 duration-150">
+                    {citySuggestions.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => {
+                          setLocalCity(s);
+                          setCitySuggestions([]);
+                        }}
+                        className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
           </div>
         </div>
 

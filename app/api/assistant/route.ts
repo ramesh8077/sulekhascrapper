@@ -11,6 +11,7 @@ type AssistantIntent =
   | "jobs_recent" | "jobs_top_keywords" | "jobs_avg_leads" | "recent_leads" | "phone_coverage"
   | "verified_leads" | "high_rated" | "most_reviewed" | "job_yield" | "job_fail_diagnosis"
   | "business_search" | "feature_help" | "system_health" | "trend_analysis" | "competitive_metrics"
+  | "filtered_leads" | "data_summary"
   | "help" | "off_topic";
 
 interface AssistantContext {
@@ -25,11 +26,12 @@ const CITY_KEYWORDS = ["mumbai", "delhi", "bangalore", "lucknow", "chennai", "ko
 const INTENT_RULES: { intent: AssistantIntent; keywords: string[]; wholeWord?: boolean; weight?: number }[] = [
   { intent: "total_leads", keywords: ["total leads", "how many leads", "lead count", "database size", "all leads", "leads total"] },
   { intent: "system_health", keywords: ["health", "status", "stable", "running", "working", "okay"] },
-  { intent: "trend_analysis", keywords: ["today", "yesterday", "week", "growth", "trend", "daily", "compare"] },
+  { intent: "trend_analysis", keywords: ["today", "yesterday", "week", "growth", "trend", "daily", "compare", "grape", "scraped", "captured"], weight: 20 },
   { intent: "competitive_metrics", keywords: ["tough", "competitive", "market", "density", "saturated"] },
   { intent: "greeting", keywords: ["hi", "hello", "hey", "hola", "namaste"], wholeWord: true },
+  { intent: "greeting", keywords: ["how are you", "how are u", "how's it going"] },
   { intent: "thanks", keywords: ["thank", "thanks", "ty"], wholeWord: true },
-  { intent: "intro", keywords: ["who are you", "your name", "about you", "your identity"] },
+  { intent: "intro", keywords: ["who are you", "your name", "about you", "your identity", "what are you doing"] },
   { intent: "tech_stack", keywords: ["tech stack", "technology", "technoloy", "built with", "language", "framework", "nextjs", "next.js", "prisma", "mysql"] },
   { intent: "architecture", keywords: ["architecture", "structure", "design", "component", "backend", "frontend"] },
   { intent: "how_it_works", keywords: ["how does it work", "workflow", "process", "pipeline"] },
@@ -43,6 +45,8 @@ const INTENT_RULES: { intent: AssistantIntent; keywords: string[]; wholeWord?: b
   { intent: "business_search", keywords: ["search for", "find details", "tell me about business", "search company", "lookup"] },
   { intent: "feature_help", keywords: ["how do i", "how to", "guide", "manual", "tutorial", "instructions", "export", "csv", "excel"] },
   { intent: "capabilities", keywords: ["what can you do", "capability", "features", "help me"] },
+  { intent: "top_cities", keywords: ["city", "location", "region", "country", "india"] },
+  { intent: "data_summary", keywords: ["summary", "stats", "report", "database overview", "everything", "all data", "all information"], weight: 50 },
 ];
 
 function detectIntent(message: string, context: AssistantContext): AssistantIntent {
@@ -59,9 +63,9 @@ function detectIntent(message: string, context: AssistantContext): AssistantInte
     let score = 0;
     for (const kw of rule.keywords) {
       if (rule.wholeWord) {
-        if (words.includes(kw)) score += 15;
+        if (words.includes(kw)) score += rule.weight || 15;
       } else {
-        if (text.includes(kw)) score += kw.length;
+        if (text.includes(kw)) score += (rule.weight || kw.length);
       }
     }
     if (score > maxScore) {
@@ -71,6 +75,7 @@ function detectIntent(message: string, context: AssistantContext): AssistantInte
   }
 
   // 2. High-Priority Phrasal Overrides
+  if (text.includes("today") || text.includes("yesterday") || text.includes("grape") || text.includes("scraped")) return "trend_analysis";
   if (text === "total leads" || text === "how many leads" || text === "all leads") return "total_leads";
 
   if (text.includes("with phone") || text.includes("number") || text.includes("mobile")) {
@@ -80,8 +85,12 @@ function detectIntent(message: string, context: AssistantContext): AssistantInte
   }
 
   if (text.includes("job") || text.includes("task")) {
+    if (text.includes("running") || text.includes("active")) return "jobs_status";
+    if (text.includes("completed") || text.includes("finish") || text.includes("done")) return "jobs_status";
+    if (text.includes("failed") || text.includes("error") || text.includes("broken")) return "jobs_status";
+    if (text.includes("pending") || text.includes("queue") || text.includes("waiting")) return "jobs_status";
     if (text.includes("total") || text.includes("how many")) return "jobs_total";
-    if (text.includes("status") || text.includes("running")) return "jobs_status";
+    if (text.includes("status")) return "jobs_status";
     if (text.includes("recent") || text.includes("latest")) return "jobs_recent";
     if (text.includes("top") || text.includes("keyword")) return "jobs_top_keywords";
     if (text.includes("average") || text.includes("avg")) return "jobs_avg_leads";
@@ -92,7 +101,11 @@ function detectIntent(message: string, context: AssistantContext): AssistantInte
   const detectedCity = extractRequestedCity(message);
   const detectedCat = extractCategoryFromMessage(message);
 
-  // If a specific filter is detected, it should usually override a generic intent like 'total_leads'
+  // If both city and category are detected, or multiple specific filters, use filtered_leads
+  if (detectedCity && detectedCat) return "filtered_leads";
+  if ((text.includes("good") && text.includes("contact")) || text.includes("reachable") || (text.includes("verified") && (detectedCity || detectedCat))) return "filtered_leads";
+
+  // Generic filter redirection
   if (detectedCity && (bestIntent === null || bestIntent === "total_leads" || maxScore < 5)) return "city_leads";
   if (detectedCat && (bestIntent === null || bestIntent === "total_leads" || maxScore < 5)) return "category_leads";
 
@@ -102,6 +115,7 @@ function detectIntent(message: string, context: AssistantContext): AssistantInte
   if (bestIntent) return bestIntent;
 
   // 4. Generic Fallbacks
+  if (text.includes("summary") || text.includes("report") || text.includes("stats")) return "data_summary";
   if (text.includes("total") || text.includes("count") || text.includes("how many")) return "total_leads";
   if (text.includes("categor")) return "top_categories";
   if (text.includes("cit") || text.includes("location")) return "top_cities";
@@ -143,8 +157,12 @@ function extractCategoryFromMessage(message: string) {
 
 function extractCity(address?: string | null) {
   if (!address) return null;
-  const chunks = address.split(",").map(p => p.trim()).filter(Boolean);
-  return chunks[chunks.length - 1] || null;
+  const cleaned = address.replace(/\b\d{6}\b/g, '').replace(/\s+/g, ' ').trim();
+  const parts = cleaned.split(',').map(p => p.trim()).filter(Boolean);
+  if (parts.length === 0) return null;
+  const city = parts[parts.length - 1].replace(/[^a-zA-Z\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!city || city.length < 2) return null;
+  return city.toLowerCase().split(' ').map(w => w ? w[0].toUpperCase() + w.slice(1) : w).join(' ');
 }
 
 function extractBusinessName(message: string) {
@@ -168,9 +186,23 @@ export async function POST(req: Request) {
     const suggestions = ["Is my system healthy?", "How many leads today?", "Which is the most competitive category?", "Show verified leads count", "Top rated businesses"];
 
     const responses: Record<AssistantIntent, any> = {
-      greeting: { answer: "Hi! I am your Super Advanced AI Assistant. I can track lead volumes, evaluate market competition, and monitor system health. How can I assist you?", suggestions },
+      greeting: { 
+        answer: (() => {
+          const text = message.toLowerCase();
+          if (text.includes("how are you")) return "I'm doing great! Ready to help you analyze your Sulekha data. How can I assist you today?";
+          return "Hi! I am your Super Advanced AI Assistant. I can track lead volumes, evaluate market competition, and monitor system health. How can I assist you?";
+        })(), 
+        suggestions 
+      },
       thanks: { answer: "You're very welcome! Let me know if you need more insights.", suggestions },
-      intro: { answer: "I'm a project-aware AI chatbot specializing in Sulekha Scrapper metrics, architectural insights, and troubleshooting support.", suggestions },
+      intro: { 
+        answer: (() => {
+          const text = message.toLowerCase();
+          if (text.includes("what are you doing") || text.includes("what is up")) return "I'm currently monitoring your scraping pipelines and organizing leads. Just let me know if you need any reports!";
+          return "I'm a project-aware AI chatbot specializing in Sulekha Scrapper metrics, architectural insights, and troubleshooting support.";
+        })(),
+        suggestions 
+      },
       capabilities: { answer: "I can help with:\n1. **Data Analytics**: Count, cities, categories, verification status, ratings.\n2. **System Health**: Database, Redis, and job success monitoring.\n3. **Trend Analysis**: Daily/weekly lead growth tracking.\n4. **Failure Diagnosis**: Identifying technical issues in scraping jobs.\n5. **Context Memory**: Remembering recent filters for follow-up questions.", suggestions },
       system_health: {
         answer: (async () => {
@@ -194,6 +226,11 @@ export async function POST(req: Request) {
             prisma.sulekhaLead.count({ where: { scraped_at: { gte: todayStart } } }),
             prisma.sulekhaLead.count({ where: { scraped_at: { gte: yesterdayStart, lt: todayStart } } })
           ]);
+          
+          if (message.toLowerCase().includes("today") || message.toLowerCase().includes("grape") || message.toLowerCase().includes("scraped")) {
+            return `You have captured **${todayLeads.toLocaleString()} new leads today**. 📈 Keep it up!`;
+          }
+
           const growth = yesterdayLeads > 0 ? (((todayLeads - yesterdayLeads) / yesterdayLeads) * 100).toFixed(1) : "N/A";
           return `**Trend Analysis:**\n- **Collected Today**: ${todayLeads.toLocaleString()}\n- **Collected Yesterday**: ${yesterdayLeads.toLocaleString()}\n- **Daily Growth**: **${growth}%**\n\n${todayLeads >= yesterdayLeads ? "📈 Collection is outpacing yesterday's volume." : "📉 Collection is slightly lower than yesterday."}`;
         })(),
@@ -244,7 +281,14 @@ export async function POST(req: Request) {
       city_leads: {
         answer: (async () => {
           const city = currentCity || context.lastCity;
+          const cat = currentCategory || context.lastCategory;
           if (!city) return "Which city? (e.g., 'leads in Lucknow').";
+          
+          if (cat) {
+             const count = await prisma.sulekhaLead.count({ where: { address: { contains: city }, category: { contains: cat } } });
+             return `**${cat}** in **${city}**: **${count.toLocaleString()} leads**.`;
+          }
+
           const count = await prisma.sulekhaLead.count({ where: { address: { contains: city } } });
           return `**${city}**: **${count.toLocaleString()} leads**. Should I filter for verified ones?`;
         })(),
@@ -253,7 +297,14 @@ export async function POST(req: Request) {
       category_leads: {
         answer: (async () => {
           const cat = currentCategory || context.lastCategory;
+          const city = currentCity || context.lastCity;
           if (!cat) return "Which category? (e.g., 'Packers leads').";
+
+          if (city) {
+            const count = await prisma.sulekhaLead.count({ where: { category: { contains: cat }, address: { contains: city } } });
+            return `**${cat}** in **${city}**: **${count.toLocaleString()} leads**.`;
+          }
+
           const count = await prisma.sulekhaLead.count({ where: { category: { contains: cat } } });
           return `**${cat}**: **${count.toLocaleString()} leads** in the database. Want to see the latest ones?`;
         })(),
@@ -321,7 +372,7 @@ export async function POST(req: Request) {
       about_sulekha: { answer: "Service professional marketplace targeting Indian local businesses.", suggestions },
       total_leads: { answer: (async () => {
         const count = await prisma.sulekhaLead.count();
-        return `**Total Database Size:** You have **${count.toLocaleString()} leads** in your database currently. 📊`;
+        return `**Total  Size:** You have ${count.toLocaleString()} leads currently. 📊`;
       })() , suggestions },
       top_categories: {
         answer: (async () => {
@@ -332,6 +383,10 @@ export async function POST(req: Request) {
       },
       top_cities: {
         answer: (async () => {
+          if (message.toLowerCase().includes("country") || message.toLowerCase().includes("india")) {
+            const count = await prisma.sulekhaLead.count();
+            return `Sulekha is an Indian marketplace, so **all ${count.toLocaleString()} leads** are currently from **India**. 🇮🇳\n\nWithin India, your top regions are based on address density.`;
+          }
           const rows = await prisma.sulekhaLead.findMany({ select: { address: true }, take: 500 });
           const m = new Map<string, number>();
           rows.forEach(r => { const c = extractCity(r.address); if (c) m.set(c, (m.get(c) ?? 0) + 1); });
@@ -343,6 +398,14 @@ export async function POST(req: Request) {
       jobs_status: {
         answer: (async () => {
           const g = await prisma.scrapingJob.groupBy({ by: ["status"], _count: { status: true } });
+          const stats = g.reduce((acc, curr) => ({ ...acc, [curr.status]: curr._count.status }), {} as Record<string, number>);
+          
+          const text = message.toLowerCase();
+          if (text.includes("running") || text.includes("active")) return `There are currently **${stats.running || 0} jobs running** in the pipeline.`;
+          if (text.includes("completed") || text.includes("finish") || text.includes("done")) return `Total **${stats.completed || 0} jobs** have been successfully completed. 🏁`;
+          if (text.includes("failed") || text.includes("error") || text.includes("broken")) return `**${stats.failed || 0} jobs failed**. You might want to check the logs for diagnostics. ⚠️`;
+          if (text.includes("pending") || text.includes("queue")) return `There are **${stats.pending || 0} jobs pending** in the queue.`;
+
           return "**Job Pipeline Summary:**\n" + g.map(r => `- ${r.status.toUpperCase()}: ${r._count.status}`).join("\n");
         })(),
         suggestions
@@ -371,10 +434,60 @@ export async function POST(req: Request) {
       },
       phone_coverage: {
         answer: (async () => {
+          if (message.toLowerCase().includes("good to contact") || message.toLowerCase().includes("reachable")) {
+             const count = await prisma.sulekhaLead.count({ where: { mobile: { not: null }, is_verified: true } });
+             return `There are **${count.toLocaleString()} leads** that are both **verified** and have **phone numbers**. These are the best to contact! 📞✅`;
+          }
           const [t, w] = await Promise.all([prisma.sulekhaLead.count(), prisma.sulekhaLead.count({ where: { mobile: { not: null } } })]);
           return `**Phone Coverage:** ${((w/t)*100).toFixed(1)}% (${w}/${t} leads have numbers).`;
         })(),
         suggestions
+      },
+      filtered_leads: {
+        answer: (async () => {
+          const city = currentCity || context.lastCity;
+          const cat = currentCategory || context.lastCategory;
+          const text = message.toLowerCase();
+          
+          const filters: any = {};
+          if (city) filters.address = { contains: city };
+          if (cat) filters.category = { contains: cat };
+          if (text.includes("verified")) filters.is_verified = true;
+          if (text.includes("phone") || text.includes("mobile") || text.includes("contact") || text.includes("reachable")) filters.mobile = { not: null };
+          if (text.includes("rating") || text.includes("star")) filters.rating = { gt: "4.0" };
+
+          const count = await prisma.sulekhaLead.count({ where: filters });
+          
+          let desc = `Found **${count.toLocaleString()} leads**`;
+          if (cat) desc += ` in **${cat}**`;
+          if (city) desc += ` in **${city}**`;
+          if (filters.is_verified) desc += ` (verified)`;
+          if (filters.mobile) desc += ` (with phone)`;
+          
+          return `${desc} matching your criteria. How can I help further?`;
+        })(),
+        suggestions: ["Total count", "Top categories"]
+      },
+      data_summary: {
+        answer: (async () => {
+          const [total, verified, withPhone, jobs] = await Promise.all([
+            prisma.sulekhaLead.count(),
+            prisma.sulekhaLead.count({ where: { is_verified: true } }),
+            prisma.sulekhaLead.count({ where: { mobile: { not: null } } }),
+            prisma.scrapingJob.count()
+          ]);
+          
+          const topCats = await prisma.sulekhaLead.groupBy({ by: ["category"], _count: { id: true }, orderBy: { _count: { id: "desc" } }, take: 3 });
+          
+          return `**Database Global Summary:**\n` +
+                 `- **Total Leads**: ${total.toLocaleString()} 📊\n` +
+                 `- **Verified Leads**: ${verified.toLocaleString()} ✅\n` +
+                 `- **Direct Contacts**: ${withPhone.toLocaleString()} 📞\n` +
+                 `- **Total Scraping Jobs**: ${jobs.toLocaleString()} 🚀\n\n` +
+                 `**Leading Categories:**\n` +
+                 topCats.map(c => `- ${c.category || "General"}: ${c._count.id.toLocaleString()}`).join("\n");
+        })(),
+        suggestions: ["Top cities summary", "System health report"]
       },
       off_topic: { answer: "I can only help with Sulekha project data and health. I'm not a general assistant!", suggestions },
       help: { answer: "Monitor lead growth, analyze market competition, diagnose failures, and explore your Sulekha database with my help. Just ask!", suggestions }

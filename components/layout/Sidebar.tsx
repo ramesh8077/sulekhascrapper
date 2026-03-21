@@ -20,7 +20,6 @@ import { useAuthStore } from "@/store/authStore";
 const navItems = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "Data Explorer", href: "/dashboard/data-explorer", icon: Database },
-  { name: "Analytics", href: "/dashboard/analytics", icon: BarChart3 },
   { name: "Scraping Jobs", href: "/dashboard/jobs", icon: Briefcase },
   { name: "Settings", href: "/dashboard/settings", icon: Settings },
 ];

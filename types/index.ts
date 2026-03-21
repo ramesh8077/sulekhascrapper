@@ -27,6 +27,7 @@ export interface ScrapeJob {
   status: 'pending' | 'running' | 'completed' | 'cancelled' | 'failed';
   processed_urls: number;
   leads_collected: number;
+  leads_limit: number;
   created_at: Date | string;
 }
 

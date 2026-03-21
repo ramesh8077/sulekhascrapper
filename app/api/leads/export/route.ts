@@ -120,6 +120,7 @@ export async function POST(req: Request) {
         typeof body.pin_code === 'string' && body.pin_code.trim()
           ? body.pin_code.trim()
           : null;
+      const jobId = body.job_id ? String(body.job_id) : null;
 
       let sql =
         'SELECT mobile, business, pin_code, address, category, source_url, scraped_at FROM sulekha_leads';
@@ -133,6 +134,10 @@ export async function POST(req: Request) {
       if (pin_code) {
         conditions.push('pin_code = ?');
         params.push(pin_code);
+      }
+      if (jobId) {
+        conditions.push('job_id = ?');
+        params.push(jobId);
       }
 
       if (conditions.length > 0) {

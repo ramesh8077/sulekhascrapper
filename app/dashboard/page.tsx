@@ -6,6 +6,10 @@ import { createPortal } from "react-dom";
 import { KpiCard } from "@/components/dashboard/KpiCard";
 import { RecentJobsTable } from "@/components/dashboard/RecentJobsTable";
 import { useDashboard } from "@/hooks/useDashboard";
+import { useAnalytics } from "@/hooks/useAnalytics";
+import { CategoryBarChart } from "@/components/analytics/CategoryBarChart";
+import { PinCodeBarChart } from "@/components/analytics/PinCodeBarChart";
+import { TopCitiesPieChart } from "@/components/analytics/TopCitiesPieChart";
 import { api } from "@/lib/api";
 import {
   Users,
@@ -15,13 +19,20 @@ import {
   CheckCircle2,
   LoaderCircle,
   X,
+  Tag,
+  PieChart,
+  BarChart,
+  Building2,
+  TrendingUp,
+  Star,
 } from "lucide-react";
 import Link from "next/link";
 import { Spinner } from "@/components/ui/Spinner";
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { stats, jobs, loading, refresh } = useDashboard();
+  const { stats, jobs, loading: dashboardLoading, refresh } = useDashboard();
+  const { data: analyticsData, summary: analyticsSummary, loading: analyticsLoading } = useAnalytics();
   const [mounted, setMounted] = useState(false);
   const [openCampaignModal, setOpenCampaignModal] = useState(false);
   const [creatingCampaign, setCreatingCampaign] = useState(false);
@@ -59,7 +70,7 @@ export default function DashboardPage() {
     }
   };
 
-  if (loading) {
+  if (dashboardLoading) {
     return (
       <div className="flex justify-center items-center h-[70vh]">
         <div className="flex flex-col items-center gap-3">
@@ -138,7 +149,6 @@ export default function DashboardPage() {
 
       {/* RECENT JOBS */}
       <div className="space-y-5">
-
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-semibold text-slate-900">
             Recent Extraction Jobs
@@ -154,7 +164,6 @@ export default function DashboardPage() {
         </div>
 
         <div className="bg-white/80 backdrop-blur-lg border border-slate-200 rounded-2xl shadow-md hover:shadow-lg transition-all overflow-hidden">
-
           {/* subtle top gradient line */}
           <div className="h-1 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
 
@@ -166,6 +175,126 @@ export default function DashboardPage() {
             }}
           />
         </div>
+      </div>
+
+      <hr className="border-slate-200" />
+
+      {/* ANALYTICS SECTION */}
+      <div className="space-y-10">
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
+            Analytics <span className="text-indigo-500">Insights</span>
+          </h2>
+          <p className="text-slate-500 mt-1">Deep insights into categorized leads and trends</p>
+        </div>
+
+        {analyticsLoading ? (
+          <div className="flex flex-col items-center justify-center py-12 gap-3">
+            <Spinner className="w-8 h-8 text-indigo-500 animate-spin" />
+            <p className="text-sm text-slate-500">Loading analytics...</p>
+          </div>
+        ) : (
+          <>
+            {/* KPI CARDS */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="hover:scale-[1.02] transition-transform duration-300">
+                <KpiCard
+                  title="Top Category"
+                  value={analyticsSummary?.top_category || "N/A"}
+                  icon={Tag}
+                  color="indigo"
+                />
+              </div>
+
+              <div className="hover:scale-[1.02] transition-transform duration-300">
+                <KpiCard
+                  title="Top City"
+                  value={(analyticsData?.by_city?.[0]?.name || "").replace(/\s*-\s*$/, "") || "N/A"}
+                  icon={Building2}
+                  color="emerald"
+                />
+              </div>
+
+              <div className="hover:scale-[1.02] transition-transform duration-300">
+                <KpiCard
+                  title="Avg Leads/Job"
+                  value={analyticsSummary?.avg_leads_per_job?.toFixed(1) || "0"}
+                  icon={TrendingUp}
+                  color="amber"
+                />
+              </div>
+            </div>
+
+            {/* CHARTS GRID */}
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
+              {/* TOP CITIES PIE */}
+              <div className="relative bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
+                <div className="px-6 pt-6 pb-4">
+                  <h3 className="font-semibold text-slate-800 flex items-center gap-2">
+                    <span className="flex items-center justify-center w-9 h-9 rounded-lg bg-indigo-500/10">
+                      <PieChart className="w-5 h-5 text-indigo-600" />
+                    </span>
+                    Top Cities by Leads
+                  </h3>
+                  <p className="text-slate-500 text-sm mt-1">Dynamic share of leads by city</p>
+                </div>
+                <div className="h-80 pl-6 pr-14 pb-6">
+                  <TopCitiesPieChart data={analyticsData?.by_city || []} />
+                </div>
+                {(!analyticsData?.by_city || analyticsData.by_city.length === 0) && (
+                  <div className="absolute inset-0 flex items-center justify-center text-slate-400 text-sm">
+                    No city data available
+                  </div>
+                )}
+              </div>
+
+              {/* CATEGORY BAR */}
+              <div className="relative bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500" />
+                <div className="px-6 pt-6 pb-4">
+                  <h3 className="font-semibold text-slate-800 flex items-center gap-2">
+                    <span className="flex items-center justify-center w-9 h-9 rounded-lg bg-emerald-500/10">
+                      <BarChart className="w-5 h-5 text-emerald-600" />
+                    </span>
+                    Top Business Categories
+                  </h3>
+                  <p className="text-slate-500 text-sm mt-1">Top 5 by lead count</p>
+                </div>
+                <div className="h-72 px-6 pb-6">
+                  <CategoryBarChart data={(analyticsData?.by_category || []).slice(0, 5)} />
+                </div>
+                {(!analyticsData?.by_category || analyticsData.by_category.length === 0) && (
+                  <div className="absolute inset-0 flex items-center justify-center text-slate-400 text-sm bg-slate-50/50">
+                    No category data available
+                  </div>
+                )}
+              </div>
+
+              {/* PINCODE FULL WIDTH */}
+              <div className="relative bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden xl:col-span-2">
+                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-rose-500 to-pink-500" />
+                <div className="px-6 pt-6 pb-4">
+                  <h3 className="font-semibold text-slate-800 flex items-center gap-2">
+                    <span className="flex items-center justify-center w-9 h-9 rounded-lg bg-rose-500/10">
+                      <Star className="w-5 h-5 text-rose-600" />
+                    </span>
+                    Top Reviewed Categories (Top 10)
+                  </h3>
+                  <p className="text-slate-500 text-sm mt-1">Categories ranked by total reviews count</p>
+                </div>
+                <div className="h-80 px-6 pb-6">
+                  <PinCodeBarChart data={analyticsData?.by_category_reviews || []} />
+                </div>
+                {(!analyticsData?.by_category_reviews || analyticsData.by_category_reviews.length === 0) && (
+                  <div className="absolute inset-0 flex items-center justify-center text-slate-400 text-sm">
+                    No review data available
+                  </div>
+                )}
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       {mounted &&
