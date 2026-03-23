@@ -57,8 +57,8 @@ export default function DashboardLayout({
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         <Topbar user={user} sidebarOpen={sidebarOpen} onMenuClick={() => setSidebarOpen(true)} />
-        <main className="flex-1 overflow-y-auto p-4 md:p-8 bg-slate-50">
-          <div className="max-w-7xl mx-auto space-y-8">
+        <main className="flex-1 overflow-y-auto px-6 py-4 md:px-8 md:py-5 lg:px-11 bg-gradient-to-b from-slate-50 via-slate-50 to-indigo-50/20">
+          <div className="w-full space-y-7">
             {children}
           </div>
         </main>
