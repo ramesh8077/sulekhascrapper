@@ -45,6 +45,17 @@ export default function SettingsPage() {
     }
   }, []);
 
+  useEffect(() => {
+    setName(user?.name ?? "");
+    setEmail(user?.email ?? "");
+  }, [user?.email, user?.name]);
+
+  useEffect(() => {
+    if (!banner) return;
+    const timer = window.setTimeout(() => setBanner(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [banner]);
+
   const profileInitial = useMemo(() => {
     return {
       name: user?.name ?? "",
@@ -63,6 +74,28 @@ export default function SettingsPage() {
   const isPasswordSectionValid =
     !isPasswordUpdateRequested ||
     (currentPassword.trim().length > 0 && newPassword.trim().length > 0);
+
+  const profileCompletion = useMemo(() => {
+    let score = 0;
+    if (name.trim()) score += 40;
+    if (email.trim()) score += 40;
+    if (profileImage) score += 20;
+    return score;
+  }, [email, name, profileImage]);
+
+  const passwordStrength = useMemo(() => {
+    const value = newPassword.trim();
+    if (!value) return { label: "Not set", color: "bg-slate-200", width: "w-0" };
+    let score = 0;
+    if (value.length >= 8) score += 1;
+    if (/[A-Z]/.test(value)) score += 1;
+    if (/[0-9]/.test(value)) score += 1;
+    if (/[^A-Za-z0-9]/.test(value)) score += 1;
+    if (score <= 1) return { label: "Weak", color: "bg-rose-500", width: "w-1/4" };
+    if (score === 2) return { label: "Medium", color: "bg-amber-500", width: "w-2/4" };
+    if (score === 3) return { label: "Strong", color: "bg-indigo-500", width: "w-3/4" };
+    return { label: "Very strong", color: "bg-emerald-500", width: "w-full" };
+  }, [newPassword]);
 
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
@@ -178,11 +211,27 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div>
-        <h1 className="text-3xl font-bold text-slate-900 tracking-tight">
-          <span className="text-indigo-500">Profile Management</span>
-        </h1>
-        <p className="text-slate-500 mt-2">Manage your profile, security preferences, and account actions.</p>
+      <div className="rounded-3xl border border-indigo-100 bg-gradient-to-r from-white via-indigo-50/60 to-fuchsia-50/50 px-6 py-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold text-slate-900 tracking-tight">
+              <span className="text-indigo-600">Profile Management</span>
+            </h1>
+            <p className="text-slate-600 mt-2">Manage your profile, security preferences, and account actions.</p>
+          </div>
+          <div className="rounded-2xl border border-indigo-200/80 bg-white/80 px-4 py-3 min-w-[220px]">
+            <div className="flex items-center justify-between text-xs text-slate-500">
+              <span>Profile completion</span>
+              <span className="font-semibold text-slate-700">{profileCompletion}%</span>
+            </div>
+            <div className="mt-2 h-2 rounded-full bg-slate-200 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-fuchsia-500 transition-all duration-500"
+                style={{ width: `${profileCompletion}%` }}
+              />
+            </div>
+          </div>
+        </div>
       </div>
 
       {banner && (
@@ -306,6 +355,17 @@ export default function SettingsPage() {
                         />
                       </div>
                     </label>
+                    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-slate-500">Password strength</span>
+                        <span className="font-medium text-slate-700">{passwordStrength.label}</span>
+                      </div>
+                      <div className="mt-2 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${passwordStrength.color} ${passwordStrength.width}`}
+                        />
+                      </div>
+                    </div>
                     <button
                       type="button"
                       onClick={() => {
@@ -363,8 +423,7 @@ export default function SettingsPage() {
               <p className="font-medium text-slate-900 capitalize">{user?.role || "Administrator"}</p>
             </div>
           </div>
-
-          {/* <button
+          <button
             type="button"
             onClick={handleLogout}
             disabled={loggingOut}
@@ -372,7 +431,7 @@ export default function SettingsPage() {
           >
             {loggingOut ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
             Logout
-          </button> */}
+          </button>
         </section>
       </div>
 

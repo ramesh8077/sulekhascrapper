@@ -7,7 +7,7 @@ import { LeadsTable } from "@/components/data-explorer/LeadsTable";
 import { ExportButton } from "@/components/data-explorer/ExportButton";
 import { Pagination } from "@/components/ui/Pagination";
 import { Spinner } from "@/components/ui/Spinner";
-import { Database, Filter } from "lucide-react";
+import { Database, Filter, Layers3, MapPin, Sparkles, Tags, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 const PAGE_SIZE = 20;
@@ -32,6 +32,8 @@ export default function DataExplorerPage() {
   const [selectedViaAll, setSelectedViaAll] = useState(false);
   const [excludedKeys, setExcludedKeys] = useState<string[]>([]);
   const hasActiveFilters = !!(category?.trim() || city?.trim());
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const selectedCount = selectedViaAll ? Math.max(total - excludedKeys.length, 0) : selectedKeys.length;
 
   // When "All" is on and user moves to another page, auto-select all rows on that page
   useEffect(() => {
@@ -107,6 +109,86 @@ export default function DataExplorerPage() {
         </div>
       </div>
 
+      {/* QUICK INSIGHTS */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-12">
+
+  {/* Card 1 */}
+  <div className="hover:scale-[1.02] transition-transform duration-300">
+    <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-indigo-50/35 to-fuchsia-50/30 p-4 shadow-sm transition-all duration-300 hover:border-indigo-200 hover:shadow-md">
+
+      {/* Remove small left icon */}
+
+      {/* Large icon on right side */}
+      <div className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 rounded-xl bg-white/80 border border-indigo-100 shadow-sm flex items-center justify-center w-12 h-12">
+        <Layers3 className="w-6 h-6 text-indigo-500" />
+      </div>
+
+      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Selected Leads</p>
+      <div className="mt-2">
+        <p className="text-2xl font-bold text-slate-900">{selectedCount.toLocaleString()}</p>
+      </div>
+      <p className="mt-1 text-xs text-slate-600">
+        {selectedViaAll ? "All mode active across filtered data" : "From current manual selection"}
+      </p>
+    </div>
+  </div>
+
+  {/* Card 2 */}
+  <div className="hover:scale-[1.02] transition-transform duration-300">
+    <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-indigo-50/25 to-white p-4 shadow-sm transition-all duration-300 hover:border-indigo-200 hover:shadow-md">
+
+      {/* Remove small left icon */}
+
+      <div className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center w-12 h-12">
+        <Database className="w-6 h-6 text-indigo-500" />
+      </div>
+
+      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Total Leads</p>
+      <div className="mt-2">
+        <p className="text-2xl font-bold text-slate-900">{total.toLocaleString()}</p>
+      </div>
+      <p className="mt-1 text-xs text-slate-600">Across full filtered dataset</p>
+    </div>
+  </div>
+
+  {/* Card 3 */}
+  <div className="hover:scale-[1.02] transition-transform duration-300">
+    <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-emerald-50/25 to-white p-4 shadow-sm transition-all duration-300 hover:border-emerald-200 hover:shadow-md">
+
+      {/* Remove small left icon */}
+
+      <div className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center w-12 h-12">
+        <MapPin className="w-6 h-6 text-emerald-500" />
+      </div>
+
+      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Current Page</p>
+      <div className="mt-2">
+        <p className="text-2xl font-bold text-slate-900">{page}</p>
+      </div>
+      <p className="mt-1 text-xs text-slate-600">Active browsing page</p>
+    </div>
+  </div>
+
+  {/* Card 4 */}
+  <div className="hover:scale-[1.02] transition-transform duration-300">
+    <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-amber-50/25 to-white p-4 shadow-sm transition-all duration-300 hover:border-amber-200 hover:shadow-md">
+
+      {/* Remove small left icon */}
+
+      <div className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center w-12 h-12">
+        <Sparkles className="w-6 h-6 text-amber-500" />
+      </div>
+
+      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Total Pages</p>
+      <div className="mt-2">
+        <p className="text-2xl font-bold text-slate-900">{totalPages}</p>
+      </div>
+      <p className="mt-1 text-xs text-slate-600">Computed from total lead count</p>
+    </div>
+  </div>
+
+</div>
+
       {/* SEARCH + FILTER */}
       <div className="bg-white/80 backdrop-blur-lg p-5 rounded-2xl border border-slate-200 shadow-md flex flex-col md:flex-row gap-4 transition-all hover:shadow-lg">
 
@@ -134,6 +216,49 @@ export default function DataExplorerPage() {
           )}
         </button>
       </div>
+
+      {/* ACTIVE FILTER CHIPS + HINT */}
+      {(hasActiveFilters || selectedCount > 0) && (
+        <div className="rounded-2xl border border-slate-200 bg-gradient-to-r from-white via-indigo-50/25 to-fuchsia-50/25 p-4 shadow-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+              <Tags className="w-3.5 h-3.5" />
+              Explorer state
+            </span>
+
+            {category?.trim() && (
+              <button
+                type="button"
+                onClick={() => applyFilters("", city)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100 transition-colors"
+              >
+                Category: {category}
+                <X className="w-3 h-3" />
+              </button>
+            )}
+
+            {city?.trim() && (
+              <button
+                type="button"
+                onClick={() => applyFilters(category, "")}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-fuchsia-200 bg-fuchsia-50 px-2.5 py-1 text-xs font-medium text-fuchsia-700 hover:bg-fuchsia-100 transition-colors"
+              >
+                City: {city}
+                <X className="w-3 h-3" />
+              </button>
+            )}
+
+            {selectedCount > 0 && (
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+                Selected: {selectedCount.toLocaleString()}
+              </span>
+            )}
+          </div>
+          <p className="mt-3 text-xs text-slate-500">
+            Tip: Use <span className="font-medium text-slate-700">All</span> in the table header to export complete filtered data.
+          </p>
+        </div>
+      )}
 
       {/* FILTER POPUP */}
       <FilterPopup

@@ -112,7 +112,7 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
   const quoteParts = activeQuote.text.split(activeQuote.accent);
 
   return (
-    <header className="h-16 bg-white border-b border-slate-200 px-4 md:px-8 flex items-center justify-between sticky top-0 z-30">
+    <header className="h-16 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 md:px-6 lg:px-7 flex items-center justify-between sticky top-0 z-30 shadow-[0_1px_0_rgba(15,23,42,0.04)]">
       <div className="flex items-center gap-4 flex-1">
         {onMenuClick && !sidebarOpen && (
           <button
@@ -175,15 +175,15 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
           </button>
           {notifOpen && (
             <div
-              className="absolute right-0 top-full z-50 mt-2 flex max-h-[360px] w-80 flex-col overflow-hidden rounded-2xl border border-indigo-100/80 bg-gradient-to-b from-white via-white to-indigo-50/35 shadow-xl shadow-indigo-500/10 animate-in fade-in slide-in-from-top-2 duration-200"
+              className="absolute right-0 top-full z-50 mt-2 flex max-h-[360px] w-80 flex-col overflow-hidden rounded-2xl border border-indigo-400/25 bg-gradient-to-b from-slate-900/95 via-slate-900/95 to-indigo-950/90 text-slate-100 shadow-2xl shadow-indigo-950/35 ring-1 ring-white/10 backdrop-blur-xl animate-in fade-in slide-in-from-top-2 duration-200"
               role="dialog"
               aria-label="Notifications"
             >
-              <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between shrink-0">
-                <h3 className="text-sm font-semibold text-slate-900">Notifications</h3>
+              <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between shrink-0">
+                <h3 className="text-sm font-semibold text-white">Notifications</h3>
                 <Link
                   href="/dashboard/jobs"
-                  className="text-xs font-medium text-indigo-600 hover:underline"
+                  className="text-xs font-medium text-indigo-300 hover:text-indigo-200 hover:underline transition-colors"
                   onClick={() => setNotifOpen(false)}
                 >
                   View all
@@ -191,11 +191,11 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
               </div>
               <div className="overflow-y-auto min-h-0 flex-1">
                 {notifLoading ? (
-                  <div className="flex items-center justify-center py-8 text-slate-400">
+                  <div className="flex items-center justify-center py-8 text-slate-300">
                     <Loader2 className="w-6 h-6 animate-spin" />
                   </div>
                 ) : recentJobs.length === 0 ? (
-                  <div className="px-4 py-8 text-center text-sm text-slate-500">
+                  <div className="px-4 py-8 text-center text-sm text-slate-300">
                     No recent jobs. Start an extraction to see updates here.
                   </div>
                 ) : (
@@ -205,7 +205,7 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
                         <Link
                           href={`/dashboard/jobs/${job.id}`}
                           onClick={() => setNotifOpen(false)}
-                          className="flex items-start gap-3 px-4 py-2.5 hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0"
+                          className="flex items-start gap-3 px-4 py-2.5 hover:bg-white/10 transition-colors border-b border-white/10 last:border-0"
                         >
                           <span className="mt-0.5 shrink-0">
                             {job.status === "completed" && <CheckCircle2 className="w-4 h-4 text-emerald-500" />}
@@ -218,10 +218,10 @@ export function Topbar({ user, sidebarOpen = false, onMenuClick }: TopbarProps) 
                             )}
                           </span>
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium text-slate-900 truncate">
+                            <p className="text-sm font-medium text-slate-100 truncate">
                               {job.keyword || "Bulk extraction"}
                             </p>
-                            <p className="text-xs text-slate-500">
+                            <p className="text-xs text-slate-300">
                               {job.status === "completed" && `${job.leads_collected} leads · Completed`}
                               {job.status === "failed" && "Failed"}
                               {job.status === "running" && "Running…"}
